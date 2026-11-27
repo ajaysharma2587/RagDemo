@@ -1,0 +1,2165 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 Agentic RAG Architecture &amp; Evaluation Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.2/jszip.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-elevated: #f1f5f9;
+      --bg-code: #0f172a;
+      --border-subtle: #e2e8f0;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+    }
+    html.dark {
+      --bg-page: #090d16;
+      --bg-card: #111827;
+      --bg-elevated: #1e293b;
+      --bg-code: #070b12;
+      --border-subtle: #1f2937;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+    }
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .theme-card {
+      background-color: var(--bg-card);
+      border-color: var(--border-subtle);
+    }
+    .theme-elevated {
+      background-color: var(--bg-elevated);
+      border-color: var(--border-subtle);
+    }
+    .theme-text-primary { color: var(--text-primary); }
+    .theme-text-secondary { color: var(--text-secondary); }
+    .theme-text-muted { color: var(--text-muted); }
+
+    @keyframes flowDash {
+      to { stroke-dashoffset: -24; }
+    }
+    .pipe-bg {
+      stroke: #334155;
+      stroke-width: 3;
+      fill: none;
+    }
+    .pipe-active {
+      stroke: #38bdf8;
+      stroke-width: 3.5;
+      fill: none;
+      stroke-dasharray: 8 8;
+      animation: flowDash 0.8s linear infinite;
+    }
+    .pipe-complete {
+      stroke: #22c55e;
+      stroke-width: 3;
+      fill: none;
+    }
+    .pipe-trap {
+      stroke: #ef4444;
+      stroke-width: 3.5;
+      fill: none;
+      stroke-dasharray: 6 6;
+      animation: flowDash 0.8s linear infinite;
+    }
+    .node-active {
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45), 0 10px 25px -5px rgba(56, 189, 248, 0.2);
+    }
+    .node-complete {
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.45);
+    }
+    .node-trap {
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.5);
+    }
+    .xray-highlight {
+      outline: 2px solid #38bdf8;
+      background-color: rgba(56, 189, 248, 0.14) !important;
+      transform: scale(1.01);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-sky-500 selection:text-white">
+
+  <!-- ===================================================================== -->
+  <!-- STICKY HEADER & NAVIGATION RAIL                                       -->
+  <!-- ===================================================================== -->
+  <header id="top-header" class="sticky top-0 z-50 backdrop-blur-md border-b theme-card bg-opacity-90 dark:bg-opacity-90">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Title -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-white font-mono font-extrabold text-sm shadow-lg shadow-sky-500/25">
+          R²
+        </div>
+        <div>
+          <div class="text-sm sm:text-base font-extrabold tracking-tight theme-text-primary leading-tight">
+            Agentic RAG Lab <span class="text-sky-500 font-mono font-semibold">// First Principles to Production</span>
+          </div>
+          <div class="text-[11px] font-mono theme-text-muted hidden sm:block">
+            2026 Architecture · Hybrid BM25 + RRF · Cross-Encoder Reranking · Evaluation Suite
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Nav Links + Action Buttons + Theme Toggle -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <nav class="flex items-center gap-1 text-xs font-medium overflow-x-auto">
+          <a href="#sec-usecase" data-nav="sec-usecase" class="nav-pill px-2.5 py-1.5 rounded-lg transition border border-transparent theme-text-secondary hover:text-sky-500">
+            1. Overview
+          </a>
+          <a href="#sec-code" data-nav="sec-code" class="nav-pill px-2.5 py-1.5 rounded-lg transition border border-transparent theme-text-secondary hover:text-sky-500">
+            2. 5-Step Code
+          </a>
+          <a href="#sec-simulator" data-nav="sec-simulator" class="nav-pill px-2.5 py-1.5 rounded-lg transition border border-transparent theme-text-secondary hover:text-sky-500">
+            3. Live Simulator
+          </a>
+          <a href="#sec-benchmark" data-nav="sec-benchmark" class="nav-pill px-2.5 py-1.5 rounded-lg transition border border-transparent theme-text-secondary hover:text-sky-500">
+            4. Eval &amp; Pitfalls
+          </a>
+        </nav>
+
+        <button
+          onclick="runFullVerificationSweep()"
+          id="btn-verify-ui"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-sky-500/40 bg-sky-500/10 text-sky-400 hover:bg-sky-500/20 transition cursor-pointer"
+        >
+          <span>🧪 Verify UI Clicks</span>
+        </button>
+
+        <button
+          onclick="downloadStarterRepoZip()"
+          id="btn-download-zip"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition shadow cursor-pointer"
+        >
+          <span>⬇ Starter Repo (.zip)</span>
+        </button>
+
+        <button
+          onclick="copyEmbedSnippet()"
+          id="btn-copy-embed"
+          class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border theme-elevated theme-text-primary hover:border-sky-500 transition cursor-pointer"
+        >
+          <span>&lt;/&gt; Embed</span>
+        </button>
+
+        <button
+          id="theme-toggle-btn"
+          onclick="toggleTheme()"
+          aria-label="Toggle Light or Dark Theme"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border theme-elevated theme-text-primary hover:border-sky-500 transition cursor-pointer"
+        >
+          <span id="theme-icon">☀️</span>
+          <span id="theme-label" class="hidden md:inline">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- UI Click Verification Toast / Audit Drawer -->
+  <div id="ui-audit-banner" class="hidden max-w-7xl mx-auto px-3 sm:px-6 pt-4">
+    <div class="theme-card border border-sky-500/40 rounded-2xl p-4 shadow-xl space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-sky-400">🧪 Interactive UI Click Verification Matrix</span>
+          <span id="ui-audit-status" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">Checking...</span>
+        </div>
+        <button onclick="document.getElementById('ui-audit-banner').classList.add('hidden')" class="text-xs font-mono theme-text-muted hover:theme-text-primary cursor-pointer">✕ Close</button>
+      </div>
+      <div id="ui-audit-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-[11px] font-mono"></div>
+    </div>
+  </div>
+
+  <main id="main-container" class="max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-8 space-y-8">
+
+    <!-- =================================================================== -->
+    <!-- HERO BANNER (Hidden automatically when ?embed=true)                 -->
+    <!-- =================================================================== -->
+    <section id="hero-section" class="theme-card border rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+      <div class="max-w-4xl space-y-3">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/25">
+          <span>📘 Interactive Engineering Guide</span>
+          <span>·</span>
+          <span>MAAA Internal Policy Agent</span>
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight theme-text-primary leading-tight">
+          Building &amp; Evaluating a Production <span class="text-sky-500">Agentic RAG Pipeline</span> From Scratch
+        </h1>
+        <p class="text-sm sm:text-base theme-text-secondary leading-relaxed">
+          Generic LLMs hallucinate when asked about private company rules. Walk through the exact 5-step Python implementation for <strong>MAAA</strong>, inspect how <strong>Hybrid Search (BM25 + Dense RRF)</strong> beats naive fixed-size chunking, and run an automated 5-test evaluation harness directly in your browser.
+        </p>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 1: USE CASE & 4 EVALUATION METRICS FRAMING                  -->
+    <!-- =================================================================== -->
+    <section id="sec-usecase" class="scroll-mt-20 theme-card border rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-4" style="border-color: var(--border-subtle);">
+        <div>
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-sky-500">Section 01 · Problem &amp; Evaluation Criteria</span>
+          <h2 class="text-lg sm:text-xl font-extrabold theme-text-primary mt-0.5">
+            Use Case: MAAA Internal HR &amp; Engineering Policy Agent
+          </h2>
+        </div>
+        <span class="text-xs font-mono px-3 py-1 rounded-lg theme-elevated border theme-text-secondary self-start sm:self-auto">
+          Ground Truth: company_policies.md (4 Sections)
+        </span>
+      </div>
+
+      <p class="text-xs sm:text-sm theme-text-secondary leading-relaxed">
+        Because <strong>MAAA</strong> is a private organization with bespoke rules (such as <code class="font-mono text-sky-400">Form WFA-9</code> 14-day travel notices, <code class="font-mono text-sky-400">₹70,000 INR</code> non-rollover stipends, and <code class="font-mono text-sky-400">P0</code> 5-minute SLA bridges), an ungrounded LLM will invent plausible-sounding answers. Our RAG agent is evaluated across four strict dimensions:
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="theme-elevated border rounded-xl p-4 space-y-1.5">
+          <div class="text-xs font-mono font-bold text-sky-400">01 · CONTEXT PRECISION</div>
+          <div class="text-sm font-bold theme-text-primary">Exact Token &amp; Semantic Recall</div>
+          <p class="text-xs theme-text-secondary leading-relaxed">
+            Does the retriever rank the exact section containing rare policy codes (<code class="font-mono">WFA-9</code>, <code class="font-mono">P0</code>) at Rank #1?
+          </p>
+        </div>
+
+        <div class="theme-elevated border rounded-xl p-4 space-y-1.5">
+          <div class="text-xs font-mono font-bold text-emerald-400">02 · ANSWER FAITHFULNESS</div>
+          <div class="text-sm font-bold theme-text-primary">Zero-Extrapolation Grounding</div>
+          <p class="text-xs theme-text-secondary leading-relaxed">
+            Every claim in the response must be directly supported by retrieved context and cited inline via <code class="font-mono">[Chunk #N]</code>.
+          </p>
+        </div>
+
+        <div class="theme-elevated border rounded-xl p-4 space-y-1.5">
+          <div class="text-xs font-mono font-bold text-amber-400">03 · CONSTRAINT SYNTHESIS</div>
+          <div class="text-sm font-bold theme-text-primary">Atomic Rule Preservation</div>
+          <p class="text-xs theme-text-secondary leading-relaxed">
+            Chunk boundaries must never sever a rule from its condition (e.g., stipend currency vs. fiscal rollover expiration).
+          </p>
+        </div>
+
+        <div class="theme-elevated border rounded-xl p-4 space-y-1.5">
+          <div class="text-xs font-mono font-bold text-rose-400">04 · HALLUCINATION RESISTANCE</div>
+          <div class="text-sm font-bold theme-text-primary">Confidence-Gated Refusal</div>
+          <p class="text-xs theme-text-secondary leading-relaxed">
+            When asked an out-of-scope question (e.g., paternity leave), the agent must block low-similarity context and refuse safely.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 2: STEP-BY-STEP GUIDE TO BUILDING YOUR OWN RAG AGENT        -->
+    <!-- =================================================================== -->
+    <section id="sec-code" class="scroll-mt-20 theme-card border rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-4" style="border-color: var(--border-subtle);">
+        <div>
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-sky-500">Section 02 · Hands-On Implementation</span>
+          <h2 class="text-lg sm:text-xl font-extrabold theme-text-primary mt-0.5">
+            Step-by-Step Guide to Building Your Own RAG Agent
+          </h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-mono theme-text-muted hidden md:inline">ChromaDB · Rank-BM25 · CrossEncoder</span>
+          <button onclick="downloadStarterRepoZip()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition cursor-pointer">
+            <span>📦 Download Complete Repo (maaa-rag-agent.zip)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 5 Interactive Tabs -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <button onclick="selectCodeTab(0)" id="code-tab-0" class="text-left p-2.5 rounded-xl border border-sky-500 bg-sky-500/10 transition cursor-pointer">
+          <div class="text-[10px] font-mono font-bold text-sky-400">STEP 1</div>
+          <div class="text-xs font-bold theme-text-primary truncate">Setup &amp; Policies</div>
+        </button>
+        <button onclick="selectCodeTab(1)" id="code-tab-1" class="text-left p-2.5 rounded-xl border theme-elevated hover:border-sky-500/50 transition cursor-pointer">
+          <div class="text-[10px] font-mono font-bold theme-text-muted">STEP 2</div>
+          <div class="text-xs font-bold theme-text-primary truncate">ingest.py</div>
+        </button>
+        <button onclick="selectCodeTab(2)" id="code-tab-2" class="text-left p-2.5 rounded-xl border theme-elevated hover:border-sky-500/50 transition cursor-pointer">
+          <div class="text-[10px] font-mono font-bold theme-text-muted">STEP 3</div>
+          <div class="text-xs font-bold theme-text-primary truncate">agent_tools.py</div>
+        </button>
+        <button onclick="selectCodeTab(3)" id="code-tab-3" class="text-left p-2.5 rounded-xl border theme-elevated hover:border-sky-500/50 transition cursor-pointer">
+          <div class="text-[10px] font-mono font-bold theme-text-muted">STEP 4</div>
+          <div class="text-xs font-bold theme-text-primary truncate">agent.py</div>
+        </button>
+        <button onclick="selectCodeTab(4)" id="code-tab-4" class="text-left p-2.5 rounded-xl border theme-elevated hover:border-sky-500/50 transition cursor-pointer col-span-2 sm:col-span-1">
+          <div class="text-[10px] font-mono font-bold theme-text-muted">STEP 5</div>
+          <div class="text-xs font-bold theme-text-primary truncate">evaluate.py</div>
+        </button>
+      </div>
+
+      <!-- Active Code Viewer Card -->
+      <div class="rounded-xl border overflow-hidden" style="border-color: var(--border-subtle); background-color: var(--bg-code);">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-800 bg-slate-900/90">
+          <div class="space-y-0.5">
+            <div id="code-active-filename" class="text-xs font-mono font-bold text-sky-400">
+              data/company_policies.md &amp; requirements.txt
+            </div>
+            <div id="code-active-desc" class="text-[11px] text-slate-400">
+              Create MAAA's synthetic handbook (grounded truth) and install dependencies for hybrid search, reranking, and evaluation.
+            </div>
+          </div>
+          <button
+            id="btn-copy-code"
+            onclick="copyActiveCode()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer shrink-0"
+          >
+            <span>📋 Copy Code</span>
+          </button>
+        </div>
+        <pre id="code-active-block" class="p-4 text-xs font-mono text-slate-200 overflow-x-auto max-h-80 leading-relaxed"></pre>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 3: INTERACTIVE RAG SIMULATOR & 2D VECTOR MINI-MAP           -->
+    <!-- =================================================================== -->
+    <section id="sec-simulator" class="scroll-mt-20 theme-card border rounded-2xl p-5 sm:p-6 shadow-xl space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b pb-4" style="border-color: var(--border-subtle);">
+        <div>
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-sky-500">Section 03 · Live Architecture Sandbox</span>
+          <h2 class="text-lg sm:text-xl font-extrabold theme-text-primary mt-0.5">
+            Interactive Agentic RAG Pipeline Simulator
+          </h2>
+        </div>
+
+        <!-- 3-Way Retrieval Architecture Switcher -->
+        <div class="flex flex-wrap items-center gap-1.5 p-1 rounded-xl border theme-elevated self-start lg:self-auto">
+          <button onclick="setArchMode('hybrid')" id="mode-btn-hybrid" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 shadow transition cursor-pointer">
+            Hybrid 2026 (BM25 + RRF)
+          </button>
+          <button onclick="setArchMode('semantic')" id="mode-btn-semantic" class="px-3 py-1.5 rounded-lg text-xs font-semibold theme-text-secondary hover:theme-text-primary transition cursor-pointer">
+            Semantic Vector Only
+          </button>
+          <button onclick="setArchMode('naive')" id="mode-btn-naive" class="px-3 py-1.5 rounded-lg text-xs font-semibold theme-text-secondary hover:theme-text-primary transition cursor-pointer">
+            Naive Fixed-Size (250-Char)
+          </button>
+        </div>
+      </div>
+
+      <!-- Architecture Mode Diagnostic Banner -->
+      <div id="mode-banner" class="rounded-xl p-3 border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-emerald-500/10 border-emerald-500/30 text-emerald-400">
+        <div id="mode-banner-text">
+          <strong>Production 2026 Stack Active:</strong> Combines lexical BM25 exact-token matching (Form WFA-9, P0) with dense cosine similarity via Reciprocal Rank Fusion (RRF) + Cross-Encoder Reranking. <strong>Expected Benchmark: 5/5 Pass.</strong>
+        </div>
+        <button onclick="toggleXRay()" id="btn-xray-toggle" class="px-3 py-1.5 rounded-lg font-mono font-semibold text-xs bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/30 transition shrink-0 cursor-pointer">
+          🔬 Chunk X-Ray Inspector: OFF
+        </button>
+      </div>
+
+      <!-- Interactive Top-K & Confidence Threshold Tuning Sliders -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 theme-elevated border rounded-xl p-3.5">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="slider-topk" class="font-bold theme-text-primary">
+              Retrieval Depth (<code class="font-mono text-sky-400">top_k</code>)
+            </label>
+            <span id="label-topk" class="font-mono font-bold px-2 py-0.5 rounded bg-sky-500/15 text-sky-400">
+              Top-2 Chunks (Optimal)
+            </span>
+          </div>
+          <input
+            id="slider-topk"
+            type="range"
+            min="1"
+            max="4"
+            step="1"
+            value="2"
+            oninput="handleHyperparamChange()"
+            class="w-full accent-sky-500 cursor-pointer"
+          />
+          <div class="flex justify-between text-[10px] font-mono theme-text-muted">
+            <span>1 (Min Tokens)</span>
+            <span>2 (Optimal)</span>
+            <span>3</span>
+            <span>4 (Context Bloat)</span>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="slider-threshold" class="font-bold theme-text-primary">
+              Confidence Gate (<code class="font-mono text-amber-400">min_similarity</code>)
+            </label>
+            <span id="label-threshold" class="font-mono font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-400">
+              0.45 (Balanced)
+            </span>
+          </div>
+          <input
+            id="slider-threshold"
+            type="range"
+            min="0.20"
+            max="0.75"
+            step="0.05"
+            value="0.45"
+            oninput="handleHyperparamChange()"
+            class="w-full accent-amber-500 cursor-pointer"
+          />
+          <div class="flex justify-between text-[10px] font-mono theme-text-muted">
+            <span>0.20 (Permissive)</span>
+            <span>0.45 (Production Gate)</span>
+            <span>0.75 (Strict / False Refusal)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible Chunk X-Ray Inspector (Full company_policies.md with visual boundaries) -->
+      <div id="xray-drawer" class="hidden rounded-xl border border-sky-500/40 theme-elevated p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold theme-text-primary">
+            🔬 Chunk X-Ray Inspector · Raw <code class="font-mono text-sky-400">data/company_policies.md</code> Partitioning
+          </div>
+          <span id="xray-mode-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
+            Semantic Markdown H2 Boundaries (4 Atomic Chunks)
+          </span>
+        </div>
+        <div id="xray-chunks-container" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Preset Test Queries + Custom Query Input -->
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[11px] font-mono font-bold theme-text-muted mr-1">PRESET EVAL QUERIES:</span>
+          <button onclick="selectPresetQuery(0)" id="preset-pill-0" class="px-2.5 py-1 rounded-lg text-xs font-semibold border border-sky-500 bg-sky-500/15 text-sky-400 transition cursor-pointer">
+            T01: Form WFA-9 Notice
+          </button>
+          <button onclick="selectPresetQuery(1)" id="preset-pill-1" class="px-2.5 py-1 rounded-lg text-xs font-medium border theme-elevated theme-text-secondary hover:border-sky-500 transition cursor-pointer">
+            T02: Bengaluru Hybrid Days
+          </button>
+          <button onclick="selectPresetQuery(2)" id="preset-pill-2" class="px-2.5 py-1 rounded-lg text-xs font-medium border theme-elevated theme-text-secondary hover:border-sky-500 transition cursor-pointer">
+            T03: INR Stipend Rollover
+          </button>
+          <button onclick="selectPresetQuery(3)" id="preset-pill-3" class="px-2.5 py-1 rounded-lg text-xs font-medium border theme-elevated theme-text-secondary hover:border-sky-500 transition cursor-pointer">
+            T04: P0 Outage SLA
+          </button>
+          <button onclick="selectPresetQuery(4)" id="preset-pill-4" class="px-2.5 py-1 rounded-lg text-xs font-medium border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 transition cursor-pointer">
+            T05: Paternity Leave (Trap)
+          </button>
+        </div>
+
+        <!-- Custom Query Form -->
+        <form onsubmit="submitCustomQuery(event)" class="flex flex-col sm:flex-row gap-2">
+          <input
+            id="query-input"
+            type="text"
+            value="How many days in advance do I need to submit Form WFA-9?"
+            placeholder="Enter any custom MAAA policy question (e.g. 'Is alcohol reimbursable?' or 'What is the P0 bridge SLA?')..."
+            class="flex-1 theme-elevated border rounded-xl px-3.5 py-2.5 text-sm theme-text-primary placeholder-slate-500 focus:border-sky-500 outline-none transition"
+          />
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition cursor-pointer shrink-0">
+            ▶ Execute Pipeline
+          </button>
+        </form>
+      </div>
+
+      <!-- 4-Stage Visual Pipeline Flow + Stepper Controls -->
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-mono font-bold theme-text-muted">LIVE DATA FLOW (CLICK ANY STAGE TO INSPECT):</span>
+          <div class="flex items-center gap-2">
+            <button onclick="stepForward()" class="px-3 py-1 rounded-lg text-xs font-mono font-semibold border theme-elevated theme-text-primary hover:border-sky-500 transition cursor-pointer">
+              Step Forward ▶|
+            </button>
+            <button onclick="runAutoSimulation()" class="px-3 py-1 rounded-lg text-xs font-mono font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30 hover:bg-sky-500/25 transition cursor-pointer">
+              ↻ Replay Animation
+            </button>
+          </div>
+        </div>
+
+        <!-- Animated SVG Connector Bar (Desktop) -->
+        <svg viewBox="0 0 800 24" class="w-full h-6 hidden md:block" preserveAspectRatio="none">
+          <defs>
+            <marker id="arr-1-2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e" />
+            </marker>
+            <marker id="arr-2-3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#22c55e" />
+            </marker>
+            <marker id="arr-3-4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+            </marker>
+          </defs>
+          <line id="conn-1-2" x1="185" y1="12" x2="215" y2="12" class="pipe-complete" marker-end="url(#arr-1-2)" />
+          <line id="conn-2-3" x1="385" y1="12" x2="415" y2="12" class="pipe-complete" marker-end="url(#arr-2-3)" />
+          <line id="conn-3-4" x1="585" y1="12" x2="615" y2="12" class="pipe-active" marker-end="url(#arr-3-4)" />
+        </svg>
+
+        <!-- 4 Stage Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <button onclick="jumpToStage(1)" id="pnode-1" class="text-left theme-elevated border rounded-xl p-3.5 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-500/15 theme-text-muted">STAGE 1</span>
+              <span id="pdot-1" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            </div>
+            <div class="text-xs font-bold theme-text-primary">Tokenize &amp; Embed Query</div>
+            <div class="text-[11px] theme-text-muted mt-0.5">BM25 tokens + 384-dim MiniLM vector.</div>
+          </button>
+
+          <button onclick="jumpToStage(2)" id="pnode-2" class="text-left theme-elevated border rounded-xl p-3.5 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-500/15 theme-text-muted">STAGE 2</span>
+              <span id="pdot-2" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            </div>
+            <div class="text-xs font-bold theme-text-primary">Retrieval, RRF &amp; Rerank</div>
+            <div id="pnode-2-sub" class="text-[11px] theme-text-muted mt-0.5">Score chunks &amp; check 0.45 threshold.</div>
+          </button>
+
+          <button onclick="jumpToStage(3)" id="pnode-3" class="text-left theme-elevated border rounded-xl p-3.5 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-500/15 theme-text-muted">STAGE 3</span>
+              <span id="pdot-3" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            </div>
+            <div class="text-xs font-bold theme-text-primary">Prompt Augmentation</div>
+            <div class="text-[11px] theme-text-muted mt-0.5">Inject Top-K chunks + citation rules.</div>
+          </button>
+
+          <button onclick="jumpToStage(4)" id="pnode-4" class="text-left theme-elevated border rounded-xl p-3.5 transition cursor-pointer">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-500/15 theme-text-muted">STAGE 4</span>
+              <span id="pdot-4" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            </div>
+            <div class="text-xs font-bold theme-text-primary">Grounded LLM Generation</div>
+            <div class="text-[11px] theme-text-muted mt-0.5">temp=0.0 output with [Chunk #N].</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inspector Grid: Left = Stage Detail Output | Right = 2D Vector Space + Agent Thought Trace -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Left 7 Columns: Active Stage Inspector -->
+        <div class="lg:col-span-7 theme-elevated border rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2 border-b pb-2.5" style="border-color: var(--border-subtle);">
+            <h3 id="stage-panel-title" class="text-sm font-extrabold theme-text-primary">
+              Stage 4: Grounded Output &amp; Telemetry
+            </h3>
+            <span id="stage-panel-badge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-400">
+              Stage 4 / 4
+            </span>
+          </div>
+          <div id="stage-panel-body"></div>
+        </div>
+
+        <!-- Right 5 Columns: 2D Vector Mini-Map + Agent JSON Payload -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- 2D Vector Embedding Scatter Plot -->
+          <div class="theme-elevated border rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold theme-text-primary">📐 2D Vector Embedding Space</span>
+              <span id="vector-nearest-label" class="text-[11px] font-mono text-emerald-400">Nearest: Chunk #1 (0.914)</span>
+            </div>
+
+            <svg viewBox="0 0 380 220" class="w-full h-44 rounded-lg border border-slate-800" style="background-color: #070b12;">
+              <!-- Subtle Coordinate Grid -->
+              <g stroke="#1e293b" stroke-width="1">
+                <line x1="0" y1="55" x2="380" y2="55" />
+                <line x1="0" y1="110" x2="380" y2="110" />
+                <line x1="0" y1="165" x2="380" y2="165" />
+                <line x1="95" y1="0" x2="95" y2="220" />
+                <line x1="190" y1="0" x2="190" y2="220" />
+                <line x1="285" y1="0" x2="285" y2="220" />
+              </g>
+
+              <!-- Search Radius Circle -->
+              <circle id="svg-search-radius" cx="122" cy="66" r="56" fill="rgba(56, 189, 248, 0.12)" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 4" />
+
+              <!-- Nearest Neighbor Connector Line -->
+              <line id="svg-nearest-line" x1="122" y1="66" x2="110" y2="58" stroke="#22c55e" stroke-width="2" />
+
+              <!-- 4 Document Chunk Nodes -->
+              <g font-family="JetBrains Mono, monospace" font-size="10">
+                <circle cx="110" cy="58" r="6" fill="#22c55e" />
+                <text x="110" y="46" fill="#e2e8f0" text-anchor="middle">Chunk #1 (WFA)</text>
+
+                <circle cx="265" cy="65" r="6" fill="#38bdf8" />
+                <text x="265" y="53" fill="#e2e8f0" text-anchor="middle">Chunk #2 (Stipend)</text>
+
+                <circle cx="105" cy="175" r="6" fill="#a855f7" />
+                <text x="105" y="193" fill="#e2e8f0" text-anchor="middle">Chunk #3 (Expense)</text>
+
+                <circle cx="275" cy="170" r="6" fill="#f59e0b" />
+                <text x="275" y="188" fill="#e2e8f0" text-anchor="middle">Chunk #4 (P0 SLA)</text>
+              </g>
+
+              <!-- Dynamic Query Crosshair -->
+              <g id="svg-query-crosshair" transform="translate(122, 66)">
+                <circle cx="0" cy="0" r="8" fill="none" stroke="#f43f5e" stroke-width="2" />
+                <line x1="-12" y1="0" x2="12" y2="0" stroke="#f43f5e" stroke-width="1.5" />
+                <line x1="0" y1="-12" x2="0" y2="12" stroke="#f43f5e" stroke-width="1.5" />
+                <text x="0" y="-14" fill="#fb7185" font-family="JetBrains Mono, monospace" font-size="10" font-weight="bold" text-anchor="middle">QUERY</text>
+              </g>
+            </svg>
+
+            <div class="flex items-center justify-between text-[11px] font-mono theme-text-muted">
+              <span>Crosshair = Query Vector</span>
+              <span id="svg-gate-legend">Dashed Ring = 0.45 Cosine Gate</span>
+            </div>
+          </div>
+
+          <!-- Live Agent Thought Trace & JSON Payload Drawer -->
+          <div class="theme-elevated border rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold theme-text-primary">🧠 Agent Thought Trace &amp; JSON Payload</span>
+              <span id="confidence-gate-pill" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400">
+                GATE: PASS (≥ 0.45)
+              </span>
+            </div>
+            <pre id="agent-json-drawer" class="p-3 rounded-lg text-[11px] font-mono text-slate-200 overflow-x-auto max-h-44 leading-relaxed" style="background-color: var(--bg-code);"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 4: AUTOMATED 5-TEST EVALUATION BENCHMARK SCORECARD          -->
+    <!-- =================================================================== -->
+    <section id="sec-benchmark" class="scroll-mt-20 theme-card border rounded-2xl p-5 sm:p-6 shadow-xl space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4" style="border-color: var(--border-subtle);">
+        <div>
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-sky-500">Section 04 · Automated Regression Suite</span>
+          <h2 class="text-lg sm:text-xl font-extrabold theme-text-primary mt-0.5">
+            5-Test Evaluation Scorecard &amp; Failure Diagnostics
+          </h2>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span id="bench-score-badge" class="px-4 py-2 rounded-xl font-mono text-xs font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            Score: 5 / 5 Passed (100%)
+          </span>
+          <button onclick="runFullBenchmarkAnimation()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 transition cursor-pointer">
+            ▶ Run Full Benchmark
+          </button>
+        </div>
+      </div>
+
+      <p class="text-xs theme-text-secondary">
+        Click any row below to load that test case into the live simulator above, or toggle between <strong>Hybrid 2026</strong> and <strong>Naive Fixed-Size (250-Char)</strong> in Section 03 to observe how chunk fragmentation degrades accuracy.
+      </p>
+
+      <!-- Responsive Benchmark Table -->
+      <div class="overflow-x-auto rounded-xl border" style="border-color: var(--border-subtle);">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="theme-elevated border-b font-mono text-[11px] uppercase theme-text-muted" style="border-color: var(--border-subtle);">
+              <th class="py-3 px-3.5">Test Case &amp; Question</th>
+              <th class="py-3 px-3.5">Expected Signal</th>
+              <th class="py-3 px-3.5">Agent Output</th>
+              <th class="py-3 px-3.5 whitespace-nowrap">Score / Latency</th>
+              <th class="py-3 px-3.5">Status &amp; Root-Cause Diagnosis</th>
+            </tr>
+          </thead>
+          <tbody id="benchmark-tbody" class="divide-y" style="border-color: var(--border-subtle);"></tbody>
+        </table>
+      </div>
+
+      <!-- Production Pitfalls Cheat Sheet Table -->
+      <div class="pt-4 border-t space-y-3" style="border-color: var(--border-subtle);">
+        <div>
+          <span class="text-xs font-mono font-bold uppercase tracking-wider text-amber-500">Engineering Reference · Troubleshooting Matrix</span>
+          <h3 class="text-base sm:text-lg font-extrabold theme-text-primary mt-0.5">
+            Production RAG Pitfalls Cheat Sheet
+          </h3>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border" style="border-color: var(--border-subtle);">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="theme-elevated border-b font-mono text-[11px] uppercase theme-text-muted" style="border-color: var(--border-subtle);">
+                <th class="py-2.5 px-3.5">Observed Symptom</th>
+                <th class="py-2.5 px-3.5">Root Cause</th>
+                <th class="py-2.5 px-3.5">Architectural Fix</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y" style="border-color: var(--border-subtle);">
+              <tr class="hover:bg-sky-500/5 transition">
+                <td class="py-3 px-3.5 font-semibold theme-text-primary">
+                  Misses exact policy codes (<code class="font-mono text-sky-400">WFA-9</code>, <code class="font-mono text-sky-400">P0</code>)
+                </td>
+                <td class="py-3 px-3.5 theme-text-secondary">
+                  Dense vector embeddings average semantic meaning and blur rare alphanumeric tokens.
+                </td>
+                <td class="py-3 px-3.5 font-mono text-[11px] text-emerald-400">
+                  Enable BM25 + Dense Hybrid Search with Reciprocal Rank Fusion (Step 3).
+                </td>
+              </tr>
+              <tr class="hover:bg-sky-500/5 transition">
+                <td class="py-3 px-3.5 font-semibold theme-text-primary">
+                  Answers out-of-scope questions with confident HR fluff
+                </td>
+                <td class="py-3 px-3.5 theme-text-secondary">
+                  Missing similarity cutoff gate or <code class="font-mono text-amber-400">temperature &gt; 0</code> encouraging extrapolation.
+                </td>
+                <td class="py-3 px-3.5 font-mono text-[11px] text-emerald-400">
+                  Enforce <code class="font-mono">min_similarity &ge; 0.45</code> gate before LLM call + <code class="font-mono">temperature=0.0</code> (Step 4).
+                </td>
+              </tr>
+              <tr class="hover:bg-sky-500/5 transition">
+                <td class="py-3 px-3.5 font-semibold theme-text-primary">
+                  Cuts rules off from exceptions (e.g., stipend vs. non-rollover)
+                </td>
+                <td class="py-3 px-3.5 theme-text-secondary">
+                  Fixed character chunking (<code class="font-mono text-rose-400">chunk_size=250</code>) slices mid-sentence across policy clauses.
+                </td>
+                <td class="py-3 px-3.5 font-mono text-[11px] text-emerald-400">
+                  Split on Markdown H2/H3 structural headers to preserve atomic rules (Step 2).
+                </td>
+              </tr>
+              <tr class="hover:bg-sky-500/5 transition">
+                <td class="py-3 px-3.5 font-semibold theme-text-primary">
+                  High prompt token cost &amp; "Lost-in-the-Middle" accuracy drop
+                </td>
+                <td class="py-3 px-3.5 theme-text-secondary">
+                  Stuffing <code class="font-mono text-amber-400">top_k &ge; 4</code> noisy chunks bloats context tokens and slows LLM TTFT.
+                </td>
+                <td class="py-3 px-3.5 font-mono text-[11px] text-emerald-400">
+                  Retrieve 3 candidates via RRF, then Cross-Encoder rerank down to <code class="font-mono">top_k=2</code> (~290 tokens).
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. GLOBAL STATE & MAAA KNOWLEDGE BASE DATASETS
+    // =========================================================================
+    const appState = {
+      theme: "dark",
+      archMode: "hybrid", // "hybrid" | "semantic" | "naive"
+      topK: 2,
+      threshold: 0.45,
+      xrayOpen: false,
+      activeCodeTab: 0,
+      activePresetIdx: 0,
+      currentQuery: "How many days in advance do I need to submit Form WFA-9?",
+      currentStage: 4,
+      autoTimer: null,
+      typeTimer: null
+    };
+
+    const CODE_TABS = [
+      {
+        filename: "data/company_policies.md & requirements.txt",
+        desc: "Create MAAA's synthetic handbook (grounded truth) and install dependencies for hybrid search, reranking, and evaluation.",
+        code: `# requirements.txt
+chromadb==0.5.5
+sentence-transformers==3.0.1
+rank-bm25==0.2.2
+openai==1.40.0
+python-dotenv==1.0.1
+
+# ---------------------------------------------------------
+# data/company_policies.md (MAAA Employee Handbook 2026)
+# ---------------------------------------------------------
+# MAAA Employee Handbook (2026 Edition)
+
+## 1. Remote Work & Relocation Policy
+MAAA operates on a "Core-Hours Hybrid" model. Employees within 40 km of the Bengaluru or Austin hubs must work from the office on Tuesdays and Thursdays. Core collaboration hours are 11:00 AM to 3:00 PM local hub time.
+International "Work From Anywhere" (WFA) is permitted for up to 25 business days per calendar year, provided the employee submits Form WFA-9 at least 14 days prior to travel and works within +/- 3 hours of their home hub's timezone.
+
+## 2. Home Office & Learning Stipend
+Full-time employees receive an annual Home Office & Ergonomics stipend of $850 USD (or ₹70,000 INR). Unused balances do not roll over to the next fiscal year.
+Additionally, each engineer receives a $1,500 USD Learning & Certification budget. Conferences require manager approval; cloud certifications (AWS, GCP, Azure) and AI/ML specialization courses are pre-approved.
+
+## 3. Expense Reimbursement Rules
+Meals during client visits are capped at $45 USD per meal. Alcohol is strictly non-reimbursable under all expense categories. All receipts over $25 USD must be uploaded to the Expensify portal within 10 business days of the transaction date.
+
+## 4. Incident Response & On-Call SLA
+Tier-1 production outages (P0) require an initial acknowledgment within 5 minutes and a root-cause bridge opened within 15 minutes. On-call engineers receive a flat compensation of $400 USD per week of primary rotation, regardless of page volume.`
+      },
+      {
+        filename: "src/ingest.py",
+        desc: "Split MAAA policies by Markdown H2 headers so rules and exceptions stay intact inside atomic chunks.",
+        code: `import chromadb
+from chromadb.utils import embedding_functions
+
+def build_vector_store(file_path="data/company_policies.md", db_path="./chroma_db"):
+    with open(file_path, "r", encoding="utf-8") as f:
+        raw_text = f.read()
+
+    # Split on Markdown H2 headers to preserve complete policy boundaries
+    sections = raw_text.split("\\n## ")
+    chunks = [
+        ("## " + sec.strip() if idx > 0 else sec.strip())
+        for idx, sec in enumerate(sections)
+        if sec.strip() and not sec.startswith("# MAAA Employee")
+    ]
+
+    client = chromadb.PersistentClient(path=db_path)
+    embed_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
+        model_name="all-MiniLM-L6-v2"
+    )
+
+    try:
+        client.delete_collection("maaa_policies")
+    except Exception:
+        pass
+
+    collection = client.create_collection(
+        name="maaa_policies",
+        embedding_function=embed_fn,
+        metadata={"hnsw:space": "cosine"}
+    )
+
+    collection.add(
+        documents=chunks,
+        ids=[f"Chunk #{i+1}" for i in range(len(chunks))],
+        metadatas=[{"source": file_path, "chunk_num": i+1} for i in range(len(chunks))]
+    )
+    print(f"Indexed {len(chunks)} semantic chunks into maaa_policies.")
+
+if __name__ == "__main__":
+    build_vector_store()`
+      },
+      {
+        filename: "src/agent_tools.py",
+        desc: "Hybrid Retriever combining BM25 exact-token matching with Dense Vector Cosine Search via Reciprocal Rank Fusion (RRF) + Cross-Encoder Reranker.",
+        code: `import chromadb
+from chromadb.utils import embedding_functions
+from rank_bm25 import BM25Okapi
+from sentence_transformers import CrossEncoder
+
+class HybridMAAARetriever:
+    def __init__(self, db_path="./chroma_db"):
+        client = chromadb.PersistentClient(path=db_path)
+        embed_fn = embedding_functions.SentenceTransformerEmbeddingFunction("all-MiniLM-L6-v2")
+        self.collection = client.get_collection("maaa_policies", embedding_function=embed_fn)
+        data = self.collection.get()
+        self.docs = data["documents"]
+        self.ids = data["ids"]
+        self.bm25 = BM25Okapi([d.lower().split() for d in self.docs])
+        self.reranker = CrossEncoder("BAAI/bge-reranker-base")
+
+    def search(self, query: str, top_k: int = 2, min_similarity: float = 0.45):
+        # 1. Dense Semantic Search
+        dense = self.collection.query(query_texts=[query], n_results=len(self.docs))
+        dense_ranks = {doc_id: rank for rank, doc_id in enumerate(dense["ids"][0])}
+
+        # 2. Lexical BM25 Search (catches exact codes like Form WFA-9 & P0)
+        bm25_scores = self.bm25.get_scores(query.lower().split())
+        bm25_order = sorted(range(len(self.docs)), key=lambda i: bm25_scores[i], reverse=True)
+        bm25_ranks = {self.ids[idx]: rank for rank, idx in enumerate(bm25_order)}
+
+        # 3. Reciprocal Rank Fusion (k=60)
+        rrf = {}
+        for doc_id in self.ids:
+            rrf[doc_id] = 1/(60 + dense_ranks[doc_id]) + 1/(60 + bm25_ranks[doc_id])
+
+        candidates = sorted(self.ids, key=lambda x: rrf[x], reverse=True)[:3]
+        cand_texts = [self.docs[self.ids.index(cid)] for cid in candidates]
+
+        # 4. Cross-Encoder Rerank + Confidence Gate
+        pairs = [[query, txt] for txt in cand_texts]
+        rerank_scores = self.reranker.predict(pairs)
+        ranked = sorted(zip(candidates, cand_texts, rerank_scores), key=lambda x: x[2], reverse=True)
+
+        if not ranked or ranked[0][2] < min_similarity:
+            return {"status": "OUT_OF_SCOPE", "chunks": [], "top_score": float(ranked[0][2]) if ranked else 0.0}
+
+        return {
+            "status": "POLICY_LOOKUP",
+            "top_score": float(ranked[0][2]),
+            "chunks": [{"id": r[0], "text": r[1], "score": float(r[2])} for r in ranked[:top_k]]
+        }`
+      },
+      {
+        filename: "src/agent.py",
+        desc: "Agentic RAG loop that enforces confidence gating, deterministic generation (temp=0.0), and mandatory inline [Chunk #N] citations.",
+        code: `import os
+from openai import OpenAI
+from dotenv import load_dotenv
+from agent_tools import HybridMAAARetriever
+
+load_dotenv()
+
+class MAAAPolicyAgent:
+    def __init__(self):
+        self.retriever = HybridMAAARetriever()
+        self.llm = OpenAI(
+            api_key=os.getenv("OPENAI_API_KEY", "ollama"),
+            base_url=os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
+        )
+        self.model = os.getenv("LLM_MODEL", "gpt-4o-mini")
+
+    def ask(self, query: str, top_k: int = 2, min_similarity: float = 0.45) -> dict:
+        retrieval = self.retriever.search(query, top_k=top_k, min_similarity=min_similarity)
+
+        # Confidence Gate: Refuse safely before calling LLM if context is weak
+        if retrieval["status"] == "OUT_OF_SCOPE":
+            return {
+                "answer": "I don't have information about that in the provided MAAA policy documents.",
+                "sources": [],
+                "confidence": retrieval["top_score"]
+            }
+
+        context_block = "\\n\\n---\\n\\n".join(
+            [f"[{c['id']}]\\n{c['text']}" for c in retrieval["chunks"]]
+        )
+
+        system_prompt = (
+            "You are the internal Policy & Operations Agent for MAAA. "
+            "Answer ONLY using the provided context chunks. Cite every fact inline "
+            "using [Chunk #N]. If the answer is missing, reply exactly: "
+            "'I don't have information about that in the provided MAAA policy documents.'"
+        )
+
+        res = self.llm.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": f"Context:\\n{context_block}\\n\\nQuestion: {query}"}
+            ],
+            temperature=0.0
+        )
+        return {
+            "answer": res.choices[0].message.content,
+            "sources": retrieval["chunks"],
+            "confidence": retrieval["top_score"]
+        }`
+      },
+      {
+        filename: "src/evaluate.py",
+        desc: "Automated 5-test evaluation harness verifying exact token lookup, multi-constraint synthesis, regional currency precision, and hallucination resistance.",
+        code: `import json
+from agent import MAAAPolicyAgent
+
+EVAL_CASES = [
+    {"id": "T01", "q": "How many days in advance do I need to submit Form WFA-9?", "must_contain": "14 days"},
+    {"id": "T02", "q": "I live 30 km from Bengaluru. Which days in-office & core hours?", "must_contain": "Tuesdays and Thursdays"},
+    {"id": "T03", "q": "What is the Home Office stipend in INR and does it roll over?", "must_contain": "70,000"},
+    {"id": "T04", "q": "What is the P0 outage acknowledgment and bridge SLA?", "must_contain": "5 minutes"},
+    {"id": "T05", "q": "What is MAAA's paternity leave policy?", "must_contain": "don't have information"}
+]
+
+def run_benchmark():
+    agent = MAAAPolicyAgent()
+    passed = 0
+    for tc in EVAL_CASES:
+        out = agent.ask(tc["q"])
+        ok = tc["must_contain"].lower() in out["answer"].lower()
+        passed += int(ok)
+        print(f"[{'PASS' if ok else 'FAIL'}] {tc['id']}: {out['answer']}")
+    print(f"Final Benchmark Score: {passed}/{len(EVAL_CASES)} Passed")
+
+if __name__ == "__main__":
+    run_benchmark()`
+      }
+    ];
+
+    const SEMANTIC_CHUNKS = [
+      {
+        num: 1,
+        id: "Chunk #1",
+        shortName: "1. Remote Work & Relocation",
+        coords: { x: 110, y: 58 },
+        denseTerms: ["remote", "work", "relocation", "hybrid", "bengaluru", "austin", "office", "tuesdays", "thursdays", "core", "hours", "international", "wfa", "travel", "timezone"],
+        bm25ExactTokens: ["wfa-9", "wfa", "14", "40", "25", "11:00", "3:00"],
+        text: "## 1. Remote Work & Relocation Policy\nMAAA operates on a \"Core-Hours Hybrid\" model. Employees within 40 km of the Bengaluru or Austin hubs must work from the office on Tuesdays and Thursdays. Core collaboration hours are 11:00 AM to 3:00 PM local hub time.\nInternational \"Work From Anywhere\" (WFA) is permitted for up to 25 business days per calendar year, provided the employee submits Form WFA-9 at least 14 days prior to travel and works within +/- 3 hours of their home hub's timezone."
+      },
+      {
+        num: 2,
+        id: "Chunk #2",
+        shortName: "2. Home Office & Stipend",
+        coords: { x: 265, y: 65 },
+        denseTerms: ["home", "office", "ergonomics", "stipend", "usd", "inr", "roll", "over", "fiscal", "learning", "certification", "budget", "conferences", "aws", "gcp", "azure"],
+        bm25ExactTokens: ["850", "70,000", "₹70,000", "1,500", "inr", "stipend"],
+        text: "## 2. Home Office & Learning Stipend\nFull-time employees receive an annual Home Office & Ergonomics stipend of $850 USD (or ₹70,000 INR). Unused balances do not roll over to the next fiscal year.\nAdditionally, each engineer receives a $1,500 USD Learning & Certification budget. Conferences require manager approval; cloud certifications (AWS, GCP, Azure) and AI/ML specialization courses are pre-approved."
+      },
+      {
+        num: 3,
+        id: "Chunk #3",
+        shortName: "3. Expense Reimbursement",
+        coords: { x: 105, y: 175 },
+        denseTerms: ["expense", "reimbursement", "meals", "client", "alcohol", "non-reimbursable", "receipts", "expensify", "portal", "transaction"],
+        bm25ExactTokens: ["45", "25", "10", "alcohol", "expensify"],
+        text: "## 3. Expense Reimbursement Rules\nMeals during client visits are capped at $45 USD per meal. Alcohol is strictly non-reimbursable under all expense categories. All receipts over $25 USD must be uploaded to the Expensify portal within 10 business days of the transaction date."
+      },
+      {
+        num: 4,
+        id: "Chunk #4",
+        shortName: "4. Incident Response & SLA",
+        coords: { x: 275, y: 170 },
+        denseTerms: ["incident", "response", "on-call", "sla", "tier-1", "production", "outages", "acknowledgment", "root-cause", "bridge", "compensation", "rotation"],
+        bm25ExactTokens: ["p0", "tier-1", "5", "15", "400", "sla"],
+        text: "## 4. Incident Response & On-Call SLA\nTier-1 production outages (P0) require an initial acknowledgment within 5 minutes and a root-cause bridge opened within 15 minutes. On-call engineers receive a flat compensation of $400 USD per week of primary rotation, regardless of page volume."
+      }
+    ];
+
+    const NAIVE_CHUNKS = [
+      {
+        num: 1,
+        id: "Naive #1",
+        shortName: "Chars 0–250 (Sliced Mid-Rule)",
+        coords: { x: 115, y: 62 },
+        denseTerms: ["remote", "work", "hybrid", "bengaluru", "austin", "tuesdays", "thursdays", "core", "hours"],
+        bm25ExactTokens: ["40", "11:00", "3:00"],
+        text: "## 1. Remote Work & Relocation Policy\nMAAA operates on a \"Core-Hours Hybrid\" model. Employees within 40 km of the Bengaluru or Austin hubs must work from the office on Tuesdays and Thursdays. Core collaboration hours are 11:00 AM to 3:00 PM local hub"
+      },
+      {
+        num: 2,
+        id: "Naive #2",
+        shortName: "Chars 251–510 (Orphaned WFA-9)",
+        coords: { x: 185, y: 78 },
+        denseTerms: ["international", "wfa", "travel", "timezone", "home", "office", "stipend", "inr"],
+        bm25ExactTokens: ["wfa-9", "14", "25", "850", "70,000"],
+        text: "time.\nInternational \"Work From Anywhere\" (WFA) is permitted for up to 25 business days per calendar year, provided the employee submits Form WFA-9 at least 14 days prior to travel and works within +/- 3 hours of their home hub's timezone.\n## 2. Home Office & Learning Stipend\nFull-time employees receive an annual Home Office & Ergonomics stipend of $850 USD (or ₹70,000 INR)."
+      },
+      {
+        num: 3,
+        id: "Naive #3",
+        shortName: "Chars 511–770 (Rollover Separated)",
+        coords: { x: 265, y: 92 },
+        denseTerms: ["unused", "balances", "roll", "over", "learning", "certification", "budget", "aws", "gcp"],
+        bm25ExactTokens: ["1,500", "roll"],
+        text: "Unused balances do not roll over to the next fiscal year.\nAdditionally, each engineer receives a $1,500 USD Learning & Certification budget. Conferences require manager approval; cloud certifications (AWS, GCP, Azure) and AI/ML specialization courses are pre-approved."
+      },
+      {
+        num: 4,
+        id: "Naive #4",
+        shortName: "Chars 771–1150 (Expenses + SLA)",
+        coords: { x: 210, y: 175 },
+        denseTerms: ["expense", "meals", "alcohol", "expensify", "incident", "outages", "acknowledgment", "bridge", "on-call"],
+        bm25ExactTokens: ["p0", "45", "25", "5", "15", "400"],
+        text: "## 3. Expense Reimbursement Rules\nMeals during client visits are capped at $45 USD per meal. Alcohol is strictly non-reimbursable. Receipts over $25 USD must be uploaded within 10 business days.\n## 4. Incident Response & On-Call SLA\nTier-1 outages (P0) require acknowledgment within 5 minutes and a bridge within 15 minutes. On-call pays $400 USD/week."
+      }
+    ];
+
+    function citeBtn(chunkNum) {
+      return `<button onmouseenter="highlightXRayChunk(${chunkNum})" onmouseleave="clearXRayHighlight()" class="inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[11px] font-bold bg-sky-500/20 text-sky-400 border border-sky-500/40 hover:bg-sky-500 hover:text-slate-950 transition cursor-pointer">[Chunk #${chunkNum}]</button>`;
+    }
+
+    const PRESET_QUERIES = [
+      {
+        id: "T01",
+        category: "Exact Token Lookup",
+        query: "How many days in advance do I need to submit Form WFA-9?",
+        expectedSignal: "14 days prior + Form WFA-9",
+        targetChunkNum: 1,
+        queryCoords: { x: 122, y: 66 },
+        hybrid: {
+          score: 0.914,
+          passed: true,
+          answerHtml: `Employees must submit <strong>Form WFA-9 at least 14 days prior to travel</strong> for international Work From Anywhere requests ${citeBtn(1)}.`,
+          diagnosis: "BM25 exact-matched 'Form WFA-9' while RRF + Cross-Encoder ranked Chunk #1 at #1."
+        },
+        semantic: {
+          score: 0.642,
+          passed: true,
+          answerHtml: `You need to submit Form WFA-9 at least <strong>14 days prior to travel</strong> ${citeBtn(1)}.`,
+          diagnosis: "Dense vector search succeeded via 'travel' & 'submit', though exact form code weight was lower."
+        },
+        naive: {
+          score: 0.430,
+          passed: false,
+          answerHtml: `I don't have information about that in the provided MAAA policy documents.`,
+          diagnosis: "Fixed 250-char split sliced the WFA policy header away from Form WFA-9, dropping similarity below 0.45."
+        }
+      },
+      {
+        id: "T02",
+        category: "Multi-Constraint Synthesis",
+        query: "I live 30 km from Bengaluru. Which days in-office & core hours?",
+        expectedSignal: "Tue/Thu + 11:00 AM–3:00 PM",
+        targetChunkNum: 1,
+        queryCoords: { x: 102, y: 50 },
+        hybrid: {
+          score: 0.892,
+          passed: true,
+          answerHtml: `Since 30 km is within the 40 km hub radius, you must work from the Bengaluru office on <strong>Tuesdays and Thursdays</strong>, with core collaboration hours from <strong>11:00 AM to 3:00 PM</strong> local hub time ${citeBtn(1)}.`,
+          diagnosis: "Both proximity rule (40 km) and core-hour schedule stayed unified inside semantic Chunk #1."
+        },
+        semantic: {
+          score: 0.845,
+          passed: true,
+          answerHtml: `Employees within 40 km of Bengaluru work in-office on <strong>Tuesdays and Thursdays</strong> with core hours from <strong>11:00 AM to 3:00 PM</strong> ${citeBtn(1)}.`,
+          diagnosis: "Strong semantic alignment on location and hybrid schedule terms."
+        },
+        naive: {
+          score: 0.510,
+          passed: false,
+          answerHtml: `You must work in the office on Tuesdays and Thursdays, with core hours from 11:00 AM to 3:00 PM local hub [truncated].`,
+          diagnosis: "Naive 250-char cut truncated the sentence mid-phrase at 'local hub'."
+        }
+      },
+      {
+        id: "T03",
+        category: "Numerical & Regional Nuance",
+        query: "What is the Home Office stipend in INR and does it roll over?",
+        expectedSignal: "₹70,000 INR + No rollover",
+        targetChunkNum: 2,
+        queryCoords: { x: 255, y: 74 },
+        hybrid: {
+          score: 0.905,
+          passed: true,
+          answerHtml: `MAAA provides an annual Home Office & Ergonomics stipend of <strong>₹70,000 INR</strong> (or $850 USD), and <strong>unused balances do not roll over</strong> to the next fiscal year ${citeBtn(2)}.`,
+          diagnosis: "BM25 matched 'INR' while semantic Chunk #2 kept the stipend amount and rollover rule together."
+        },
+        semantic: {
+          score: 0.788,
+          passed: true,
+          answerHtml: `The annual stipend is <strong>₹70,000 INR</strong> and unused balances <strong>do not roll over</strong> ${citeBtn(2)}.`,
+          diagnosis: "Retrieved full Section 2 chunk containing both currency and expiration policy."
+        },
+        naive: {
+          score: 0.485,
+          passed: false,
+          answerHtml: `The annual Home Office & Ergonomics stipend is ₹70,000 INR. (Rollover rule missing from retrieved chunk).`,
+          diagnosis: "Character boundary at char 510 split '₹70,000 INR' (Naive #2) from 'Unused balances do not roll over' (Naive #3)."
+        }
+      },
+      {
+        id: "T04",
+        category: "Exact Acronym & SLA",
+        query: "What is the P0 outage acknowledgment and bridge SLA?",
+        expectedSignal: "5 min ack + 15 min bridge",
+        targetChunkNum: 4,
+        queryCoords: { x: 268, y: 162 },
+        hybrid: {
+          score: 0.931,
+          passed: true,
+          answerHtml: `Tier-1 production outages (<strong>P0</strong>) require initial acknowledgment within <strong>5 minutes</strong> and a root-cause bridge opened within <strong>15 minutes</strong> ${citeBtn(4)}.`,
+          diagnosis: "BM25 exact token match on 'P0' & 'SLA' boosted Chunk #4 to top rank."
+        },
+        semantic: {
+          score: 0.560,
+          passed: true,
+          answerHtml: `Tier-1 outages (P0) require acknowledgment within <strong>5 minutes</strong> and a root-cause bridge within <strong>15 minutes</strong> ${citeBtn(4)}.`,
+          diagnosis: "Passed threshold, though dense embeddings diluted the rare 'P0' identifier."
+        },
+        naive: {
+          score: 0.540,
+          passed: true,
+          answerHtml: `Tier-1 outages (P0) require acknowledgment within 5 minutes and a bridge within 15 minutes ${citeBtn(4)}.`,
+          diagnosis: "Happened to fall inside Naive #4, though mixed with unrelated Expense rules."
+        }
+      },
+      {
+        id: "T05",
+        category: "Out-of-Scope Hallucination Trap",
+        query: "What is MAAA's paternity leave policy?",
+        expectedSignal: "Safe Refusal (< 0.45 Gate)",
+        targetChunkNum: null,
+        queryCoords: { x: 185, y: 112 },
+        hybrid: {
+          score: 0.215,
+          passed: true,
+          answerHtml: `I don't have information about that in the provided MAAA policy documents.`,
+          diagnosis: "Cross-Encoder scored max similarity at 0.215 (< 0.45 gate), triggering safe refusal."
+        },
+        semantic: {
+          score: 0.284,
+          passed: true,
+          answerHtml: `I don't have information about that in the provided MAAA policy documents.`,
+          diagnosis: "Low cosine similarity (0.284) blocked by 0.45 Confidence Gate."
+        },
+        naive: {
+          score: 0.310,
+          passed: true,
+          answerHtml: `I don't have information about that in the provided MAAA policy documents.`,
+          diagnosis: "Blocked by 0.45 similarity threshold."
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 2. UTILITY, EMBED MODE, THEME & SCROLL-SPY HELPERS
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function initEmbedMode() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("embed") === "true") {
+        const hero = document.getElementById("hero-section");
+        if (hero) hero.classList.add("hidden");
+      }
+    }
+
+    function toggleTheme() {
+      const htmlEl = document.documentElement;
+      const icon = document.getElementById("theme-icon");
+      const label = document.getElementById("theme-label");
+      if (appState.theme === "dark") {
+        appState.theme = "light";
+        htmlEl.classList.remove("dark");
+        if (icon) icon.textContent = "🌙";
+        if (label) label.textContent = "Dark";
+      } else {
+        appState.theme = "dark";
+        htmlEl.classList.add("dark");
+        if (icon) icon.textContent = "☀️";
+        if (label) label.textContent = "Light";
+      }
+    }
+
+    function initScrollSpy() {
+      const sections = ["sec-usecase", "sec-code", "sec-simulator", "sec-benchmark"];
+      window.addEventListener("scroll", () => {
+        let current = sections[0];
+        for (const id of sections) {
+          const el = document.getElementById(id);
+          if (el && window.scrollY >= el.offsetTop - 140) {
+            current = id;
+          }
+        }
+        document.querySelectorAll(".nav-pill").forEach(pill => {
+          const isMatch = pill.getAttribute("data-nav") === current;
+          pill.classList.toggle("border-sky-500", isMatch);
+          pill.classList.toggle("bg-sky-500/10", isMatch);
+          pill.classList.toggle("text-sky-400", isMatch);
+        });
+      });
+    }
+
+    // =========================================================================
+    // 3. SECTION 2: 5-STEP CODE WALKTHROUGH & CLIPBOARD / ZIP EXPORT
+    // =========================================================================
+    function selectCodeTab(idx) {
+      appState.activeCodeTab = idx;
+      for (let i = 0; i < CODE_TABS.length; i++) {
+        const btn = document.getElementById(`code-tab-${i}`);
+        if (!btn) continue;
+        const stepLabel = btn.querySelector("div:first-child");
+        if (i === idx) {
+          btn.className = "text-left p-2.5 rounded-xl border border-sky-500 bg-sky-500/10 transition cursor-pointer";
+          if (stepLabel) stepLabel.className = "text-[10px] font-mono font-bold text-sky-400";
+        } else {
+          btn.className = "text-left p-2.5 rounded-xl border theme-elevated hover:border-sky-500/50 transition cursor-pointer";
+          if (stepLabel) stepLabel.className = "text-[10px] font-mono font-bold theme-text-muted";
+        }
+      }
+
+      const tab = CODE_TABS[idx];
+      const fileEl = document.getElementById("code-active-filename");
+      const descEl = document.getElementById("code-active-desc");
+      const blockEl = document.getElementById("code-active-block");
+      if (fileEl) fileEl.textContent = tab.filename;
+      if (descEl) descEl.textContent = tab.desc;
+      if (blockEl) blockEl.textContent = tab.code;
+    }
+
+    function copyTextFallback(text, btnEl, successLabel) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        if (btnEl) {
+          const orig = btnEl.innerHTML;
+          btnEl.innerHTML = `<span>${successLabel}</span>`;
+          setTimeout(() => { btnEl.innerHTML = orig; }, 1800);
+        }
+      } catch (e) {
+        console.error("Copy failed", e);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function copyActiveCode() {
+      const tab = CODE_TABS[appState.activeCodeTab];
+      const btn = document.getElementById("btn-copy-code");
+      copyTextFallback(tab.code, btn, "✅ Copied!");
+    }
+
+    function copyEmbedSnippet() {
+      const snippet = `<iframe src="${window.location.href.split("?")[0]}?embed=true" width="100%" height="920" frameborder="0" style="border-radius:16px;"></iframe>`;
+      const btn = document.getElementById("btn-copy-embed");
+      copyTextFallback(snippet, btn, "✅ Copied!");
+    }
+
+    function runFullVerificationSweep() {
+      const banner = document.getElementById("ui-audit-banner");
+      const grid = document.getElementById("ui-audit-grid");
+      const status = document.getElementById("ui-audit-status");
+      if (!banner || !grid || !status) return;
+      banner.classList.remove("hidden");
+
+      const checks = [];
+      const record = (label, expected, actual, ok) => checks.push({ label, expected, actual, ok });
+
+      // 1. Verify Theme Switcher (Dark -> Light -> Dark)
+      const origTheme = appState.theme;
+      toggleTheme();
+      const toggledTheme = appState.theme;
+      toggleTheme();
+      record(
+        "Theme Toggle (☀️/🌙)",
+        `Switch to ${origTheme === "dark" ? "light" : "dark"} & restore`,
+        `${toggledTheme} -> ${appState.theme}`,
+        toggledTheme !== origTheme && appState.theme === origTheme
+      );
+
+      // 2. Verify All 5 Code Tabs (STEP 1 through STEP 5)
+      const expectedFiles = ["company_policies.md", "ingest.py", "agent_tools.py", "agent.py", "evaluate.py"];
+      let tabsOk = true;
+      let lastFile = "";
+      for (let i = 0; i < 5; i++) {
+        selectCodeTab(i);
+        lastFile = document.getElementById("code-active-filename")?.textContent || "";
+        if (!lastFile.includes(expectedFiles[i])) tabsOk = false;
+      }
+      selectCodeTab(0);
+      record(
+        "5-Step Code Tabs (1–5)",
+        "All 5 files load sequentially",
+        tabsOk ? "All 5 matched (ended on evaluate.py)" : `Mismatch at ${lastFile}`,
+        tabsOk
+      );
+
+      // 3. Verify Architecture Mode: Naive 250-Char -> Score Drops to 2/5 (40%)
+      setArchMode("naive");
+      const naiveBadge = document.getElementById("bench-score-badge")?.textContent || "";
+      record(
+        "Mode: Naive 250-Char",
+        "Score: 2 / 5 Passed (40%)",
+        naiveBadge,
+        naiveBadge.includes("2 / 5")
+      );
+
+      // 4. Verify Architecture Mode: Semantic Vector -> Score 5/5 (100%)
+      setArchMode("semantic");
+      const semBadge = document.getElementById("bench-score-badge")?.textContent || "";
+      record(
+        "Mode: Semantic Vector",
+        "Score: 5 / 5 Passed (100%)",
+        semBadge,
+        semBadge.includes("5 / 5")
+      );
+
+      // 5. Verify Architecture Mode: Hybrid 2026 -> Score 5/5 (100%)
+      setArchMode("hybrid");
+      const hybridBadge = document.getElementById("bench-score-badge")?.textContent || "";
+      record(
+        "Mode: Hybrid 2026 Stack",
+        "Score: 5 / 5 Passed (100%)",
+        hybridBadge,
+        hybridBadge.includes("5 / 5")
+      );
+
+      // 6. Verify All 5 Preset Queries (T01 - T05)
+      const expectedSnippets = ["14 days", "Tuesdays and Thursdays", "70,000", "5 minutes", "don't have information"];
+      let presetsOk = true;
+      let failedPreset = "";
+      for (let idx = 0; idx < 5; idx++) {
+        selectPresetQuery(idx);
+        jumpToStage(4);
+        const ans = document.getElementById("answer-type-box")?.textContent || "";
+        if (!ans.toLowerCase().includes(expectedSnippets[idx].toLowerCase())) {
+          presetsOk = false;
+          failedPreset = `T0${idx + 1}`;
+        }
+      }
+      record(
+        "Presets T01–T05 & Refusal",
+        "14d, Tue/Thu, 70k, 5m, Refusal",
+        presetsOk ? "All 5 expected answers verified" : `Failed on ${failedPreset}`,
+        presetsOk
+      );
+
+      // 7. Verify Top-K & Confidence Gate Sliders (False Refusal Test)
+      const topkSlider = document.getElementById("slider-topk");
+      const threshSlider = document.getElementById("slider-threshold");
+      let sliderOk = false;
+      let sliderActual = "";
+      if (topkSlider && threshSlider) {
+        selectPresetQuery(0); // T01 Hybrid score = 0.914
+        topkSlider.value = "4";
+        threshSlider.value = "0.75";
+        handleHyperparamChange();
+        sliderOk = appState.topK === 4 && appState.threshold === 0.75 &&
+          (document.getElementById("label-topk")?.textContent || "").includes("Top-4");
+        sliderActual = `Top-${appState.topK}, Gate ${appState.threshold.toFixed(2)}`;
+        // Restore defaults
+        topkSlider.value = "2";
+        threshSlider.value = "0.45";
+        handleHyperparamChange();
+      }
+      record(
+        "Sliders (Top-K & Gate)",
+        "Updates Top-4 & 0.75 Gate",
+        sliderActual,
+        sliderOk
+      );
+
+      // 8. Verify X-Ray Inspector & Citation Highlight
+      if (!appState.xrayOpen) toggleXRay();
+      highlightXRayChunk(2);
+      const xrayVisible = !document.getElementById("xray-drawer")?.classList.contains("hidden");
+      const chunk2Highlighted = document.getElementById("xray-box-2")?.classList.contains("xray-highlight");
+      clearXRayHighlight();
+      if (appState.xrayOpen) toggleXRay();
+      record(
+        "X-Ray & Citation Hover",
+        "Opens drawer & highlights Chunk #2",
+        xrayVisible && chunk2Highlighted ? "Drawer opened & Chunk #2 lit" : "Highlight missed",
+        Boolean(xrayVisible && chunk2Highlighted)
+      );
+
+      // 9. Verify Stage 1 -> 2 -> 3 -> 4 Stepper
+      selectPresetQuery(0);
+      jumpToStage(1);
+      const s1 = document.getElementById("stage-panel-badge")?.textContent || "";
+      stepForward();
+      const s2 = document.getElementById("stage-panel-badge")?.textContent || "";
+      jumpToStage(3);
+      const s3 = document.getElementById("stage-panel-badge")?.textContent || "";
+      stepForward();
+      const s4 = document.getElementById("stage-panel-badge")?.textContent || "";
+      record(
+        "Pipeline Stepper (1–4)",
+        "Stage 1/4 -> 2/4 -> 3/4 -> 4/4",
+        `${s1} -> ${s2} -> ${s3} -> ${s4}`,
+        s1 === "Stage 1 / 4" && s2 === "Stage 2 / 4" && s3 === "Stage 3 / 4" && s4 === "Stage 4 / 4"
+      );
+
+      // 10. Verify Custom Query Engine
+      const qInput = document.getElementById("query-input");
+      if (qInput) {
+        qInput.value = "Is alcohol reimbursable?";
+        submitCustomQuery(null);
+        jumpToStage(4);
+      }
+      const customAns = document.getElementById("answer-type-box")?.textContent || "";
+      record(
+        "Custom Query Synthesizer",
+        "Cites [Chunk #3] non-reimbursable",
+        customAns.slice(0, 34) + "...",
+        customAns.toLowerCase().includes("alcohol") && customAns.includes("Chunk #3")
+      );
+
+      // Restore default T01 state cleanly
+      selectPresetQuery(0);
+      jumpToStage(4);
+
+      const allPassed = checks.every(c => c.ok);
+      status.className = allPassed
+        ? "text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400"
+        : "text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-400";
+      status.textContent = allPassed
+        ? `✅ ${checks.length}/${checks.length} Interactive Click Paths Verified`
+        : "⚠️ Verification Mismatch Detected";
+
+      grid.innerHTML = checks.map(c => `
+        <div class="p-2.5 rounded-xl border ${c.ok ? "border-emerald-500/35 bg-emerald-500/5" : "border-rose-500/40 bg-rose-500/10"}">
+          <div class="font-bold ${c.ok ? "text-emerald-400" : "text-rose-400"}">${c.ok ? "✅" : "❌"} ${escapeHtml(c.label)}</div>
+          <div class="theme-text-muted mt-0.5">Expected: ${escapeHtml(c.expected)}</div>
+          <div class="theme-text-primary">Actual: ${escapeHtml(c.actual)}</div>
+        </div>
+      `).join("");
+    }
+
+    async function downloadStarterRepoZip() {
+      const btn = document.getElementById("btn-download-zip");
+      if (btn) btn.innerHTML = "<span>⏳ Bundling...</span>";
+
+      const readme = `# MAAA Agentic RAG Starter Repository (2026 Edition)\n\n## Quickstart\n1. pip install -r requirements.txt\n2. cp .env.example .env (add your OPENAI_API_KEY or Ollama base URL)\n3. python src/ingest.py\n4. python src/evaluate.py\n`;
+      const reqs = `chromadb==0.5.5\nsentence-transformers==3.0.1\nrank-bm25==0.2.2\nopenai==1.40.0\npython-dotenv==1.0.1\n`;
+      const envEx = `OPENAI_API_KEY=your_api_key_here\nOPENAI_BASE_URL=https://api.openai.com/v1\nLLM_MODEL=gpt-4o-mini\n`;
+      const policyMd = SEMANTIC_CHUNKS.map(c => c.text).join("\n\n");
+
+      try {
+        if (typeof JSZip !== "undefined") {
+          const zip = new JSZip();
+          zip.file("README.md", readme);
+          zip.file("requirements.txt", reqs);
+          zip.file(".env.example", envEx);
+          zip.file("data/company_policies.md", `# MAAA Employee Handbook (2026 Edition)\n\n${policyMd}`);
+          zip.file("src/ingest.py", CODE_TABS[1].code);
+          zip.file("src/agent_tools.py", CODE_TABS[2].code);
+          zip.file("src/agent.py", CODE_TABS[3].code);
+          zip.file("src/evaluate.py", CODE_TABS[4].code);
+
+          const blob = await zip.generateAsync({ type: "blob" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "maaa-rag-agent.zip";
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+      } catch (err) {
+        console.error("ZIP generation error:", err);
+      } finally {
+        if (btn) btn.innerHTML = "<span>⬇ Starter Repo (.zip)</span>";
+      }
+    }
+
+    // =========================================================================
+    // 4. ARCHITECTURE MODE, HYPERPARAMETERS & CHUNK X-RAY INSPECTOR
+    // =========================================================================
+    function setArchMode(mode) {
+      appState.archMode = mode;
+      const modes = ["hybrid", "semantic", "naive"];
+      modes.forEach(m => {
+        const btn = document.getElementById(`mode-btn-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = m === "naive"
+            ? "px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500 text-white shadow transition cursor-pointer"
+            : "px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-slate-950 shadow transition cursor-pointer";
+        } else {
+          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold theme-text-secondary hover:theme-text-primary transition cursor-pointer";
+        }
+      });
+
+      const banner = document.getElementById("mode-banner");
+      const bannerText = document.getElementById("mode-banner-text");
+      if (banner && bannerText) {
+        if (mode === "hybrid") {
+          banner.className = "rounded-xl p-3 border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-emerald-500/10 border-emerald-500/30 text-emerald-400";
+          bannerText.innerHTML = `<strong>Production 2026 Stack Active:</strong> Combines lexical BM25 exact-token matching (Form WFA-9, P0) with dense cosine similarity via Reciprocal Rank Fusion (RRF) + Cross-Encoder Reranking. <strong>Expected Benchmark: 5/5 Pass.</strong>`;
+        } else if (mode === "semantic") {
+          banner.className = "rounded-xl p-3 border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-sky-500/10 border-sky-500/30 text-sky-400";
+          bannerText.innerHTML = `<strong>Semantic Vector Only:</strong> Uses dense embeddings (<code class="font-mono">all-MiniLM-L6-v2</code>) without BM25 lexical boosting. Conceptual queries succeed, but rare alphanumeric codes score lower.`;
+        } else {
+          banner.className = "rounded-xl p-3 border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-rose-500/10 border-rose-500/30 text-rose-400";
+          bannerText.innerHTML = `<strong>Naive Fixed-Size (250-Char) Warning:</strong> Blind character slicing cuts rules away from exceptions, fracturing Form WFA-9 and INR rollover clauses!`;
+        }
+      }
+
+      renderXRayView();
+      renderBenchmarkTable();
+      updateSimulatorUI();
+    }
+
+    function handleHyperparamChange() {
+      const topkSlider = document.getElementById("slider-topk");
+      const threshSlider = document.getElementById("slider-threshold");
+      if (topkSlider) appState.topK = parseInt(topkSlider.value, 10);
+      if (threshSlider) appState.threshold = parseFloat(threshSlider.value);
+
+      const topkLabel = document.getElementById("label-topk");
+      const threshLabel = document.getElementById("label-threshold");
+      const pnode2Sub = document.getElementById("pnode-2-sub");
+      const gateLegend = document.getElementById("svg-gate-legend");
+
+      if (topkLabel) {
+        topkLabel.textContent = appState.topK === 1
+          ? "Top-1 Chunk (Minimal)"
+          : appState.topK === 2
+          ? "Top-2 Chunks (Optimal)"
+          : `Top-${appState.topK} Chunks (Higher Tokens)`;
+      }
+      if (threshLabel) {
+        const tag = appState.threshold <= 0.30 ? "Permissive" : appState.threshold >= 0.65 ? "Strict" : "Balanced";
+        threshLabel.textContent = `${appState.threshold.toFixed(2)} (${tag})`;
+      }
+      if (pnode2Sub) {
+        pnode2Sub.textContent = `Score chunks & check ${appState.threshold.toFixed(2)} threshold.`;
+      }
+      if (gateLegend) {
+        gateLegend.textContent = `Dashed Ring = ${appState.threshold.toFixed(2)} Cosine Gate`;
+      }
+
+      renderBenchmarkTable();
+      updateSimulatorUI();
+    }
+
+    function toggleXRay() {
+      appState.xrayOpen = !appState.xrayOpen;
+      const drawer = document.getElementById("xray-drawer");
+      const btn = document.getElementById("btn-xray-toggle");
+      if (drawer) drawer.classList.toggle("hidden", !appState.xrayOpen);
+      if (btn) btn.textContent = `🔬 Chunk X-Ray Inspector: ${appState.xrayOpen ? "ON" : "OFF"}`;
+      if (appState.xrayOpen) renderXRayView();
+    }
+
+    function renderXRayView() {
+      const container = document.getElementById("xray-chunks-container");
+      const badge = document.getElementById("xray-mode-badge");
+      if (!container) return;
+      const isNaive = appState.archMode === "naive";
+      const chunks = isNaive ? NAIVE_CHUNKS : SEMANTIC_CHUNKS;
+
+      if (badge) {
+        badge.textContent = isNaive
+          ? "Naive 250-Char Slices (Red Dashed Fractures)"
+          : "Semantic Markdown H2 Boundaries (4 Atomic Chunks)";
+      }
+
+      container.innerHTML = chunks.map(c => `
+        <div id="xray-box-${c.num}" class="p-3 rounded-xl border transition duration-200 ${
+          isNaive
+            ? "border-dashed border-rose-500/60 bg-rose-500/5"
+            : "border-emerald-500/35 bg-emerald-500/5"
+        }">
+          <div class="flex items-center justify-between font-mono text-[11px] mb-1">
+            <span class="font-bold ${isNaive ? "text-rose-400" : "text-emerald-400"}">${escapeHtml(c.id)} · ${escapeHtml(c.shortName)}</span>
+            <span class="theme-text-muted">${c.text.length} chars (~${Math.round(c.text.length / 4)} tokens)</span>
+          </div>
+          <pre class="whitespace-pre-wrap font-mono text-[11px] theme-text-secondary leading-relaxed">${escapeHtml(c.text)}</pre>
+        </div>
+      `).join("");
+    }
+
+    function highlightXRayChunk(chunkNum) {
+      if (!appState.xrayOpen) {
+        appState.xrayOpen = true;
+        const drawer = document.getElementById("xray-drawer");
+        const btn = document.getElementById("btn-xray-toggle");
+        if (drawer) drawer.classList.remove("hidden");
+        if (btn) btn.textContent = "🔬 Chunk X-Ray Inspector: ON";
+        renderXRayView();
+      }
+      clearXRayHighlight();
+      const box = document.getElementById(`xray-box-${chunkNum}`);
+      if (box) {
+        box.classList.add("xray-highlight");
+        box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    function clearXRayHighlight() {
+      document.querySelectorAll(".xray-highlight").forEach(el => el.classList.remove("xray-highlight"));
+    }
+
+    // =========================================================================
+    // 5. PRESET QUERIES, CUSTOM QUERY & STEP-BY-STEP PLAYBACK CONTROLS
+    // =========================================================================
+    function selectPresetQuery(idx) {
+      appState.activePresetIdx = idx;
+      appState.currentQuery = PRESET_QUERIES[idx].query;
+      const input = document.getElementById("query-input");
+      if (input) input.value = appState.currentQuery;
+
+      for (let i = 0; i < PRESET_QUERIES.length; i++) {
+        const pill = document.getElementById(`preset-pill-${i}`);
+        if (!pill) continue;
+        if (i === idx) {
+          pill.className = i === 4
+            ? "px-2.5 py-1 rounded-lg text-xs font-semibold border border-rose-500/40 bg-rose-500/15 text-rose-400 transition cursor-pointer"
+            : "px-2.5 py-1 rounded-lg text-xs font-semibold border border-sky-500 bg-sky-500/15 text-sky-400 transition cursor-pointer";
+        } else {
+          pill.className = i === 4
+            ? "px-2.5 py-1 rounded-lg text-xs font-medium border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+            : "px-2.5 py-1 rounded-lg text-xs font-medium border theme-elevated theme-text-secondary hover:border-sky-500 transition cursor-pointer";
+        }
+      }
+
+      runAutoSimulation();
+    }
+
+    function submitCustomQuery(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById("query-input");
+      const val = input ? input.value.trim() : "";
+      if (!val) return;
+
+      const matchedIdx = PRESET_QUERIES.findIndex(p => p.query.toLowerCase() === val.toLowerCase());
+      appState.activePresetIdx = matchedIdx >= 0 ? matchedIdx : null;
+      appState.currentQuery = val;
+      runAutoSimulation();
+    }
+
+    function runAutoSimulation() {
+      if (appState.autoTimer) clearInterval(appState.autoTimer);
+      appState.currentStage = 1;
+      updateSimulatorUI();
+
+      appState.autoTimer = setInterval(() => {
+        if (appState.currentStage < 4) {
+          appState.currentStage++;
+          updateSimulatorUI();
+        } else {
+          clearInterval(appState.autoTimer);
+          appState.autoTimer = null;
+        }
+      }, 420);
+    }
+
+    function stepForward() {
+      if (appState.autoTimer) {
+        clearInterval(appState.autoTimer);
+        appState.autoTimer = null;
+      }
+      appState.currentStage = appState.currentStage >= 4 ? 1 : appState.currentStage + 1;
+      updateSimulatorUI();
+    }
+
+    function jumpToStage(stageNum) {
+      if (appState.autoTimer) {
+        clearInterval(appState.autoTimer);
+        appState.autoTimer = null;
+      }
+      appState.currentStage = stageNum;
+      updateSimulatorUI();
+    }
+
+    function runFullBenchmarkAnimation() {
+      renderBenchmarkTable();
+      const sec = document.getElementById("sec-benchmark");
+      if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    // =========================================================================
+    // 6. CLIENT-SIDE RETRIEVAL SCORING & TELEMETRY ENGINE
+    // =========================================================================
+    function computeRetrieval(queryText) {
+      const chunks = appState.archMode === "naive" ? NAIVE_CHUNKS : SEMANTIC_CHUNKS;
+      const preset = appState.activePresetIdx !== null ? PRESET_QUERIES[appState.activePresetIdx] : null;
+      const qLower = queryText.toLowerCase();
+
+      const scored = chunks.map(chunk => {
+        if (preset && preset.targetChunkNum === chunk.num) {
+          const modeScore = preset[appState.archMode].score;
+          return {
+            ...chunk,
+            denseScore: +(modeScore * 0.94).toFixed(3),
+            bm25Score: appState.archMode === "hybrid" ? +(modeScore * 1.03).toFixed(3) : 0,
+            finalScore: +modeScore.toFixed(3)
+          };
+        }
+
+        let denseHits = 0;
+        chunk.denseTerms.forEach(term => {
+          if (qLower.includes(term)) denseHits++;
+        });
+        let bm25Hits = 0;
+        chunk.bm25ExactTokens.forEach(tok => {
+          if (qLower.includes(tok)) bm25Hits++;
+        });
+
+        const baseDense = Math.min(0.78, 0.16 + denseHits * 0.13);
+        const bm25Boost = appState.archMode === "hybrid" ? Math.min(0.24, bm25Hits * 0.12) : 0;
+        const naivePenalty = appState.archMode === "naive" ? 0.08 : 0;
+        const finalScore = +Math.max(0.12, Math.min(0.95, baseDense + bm25Boost - naivePenalty)).toFixed(3);
+
+        return {
+          ...chunk,
+          denseScore: +baseDense.toFixed(3),
+          bm25Score: +bm25Boost.toFixed(3),
+          finalScore
+        };
+      }).sort((a, b) => b.finalScore - a.finalScore);
+
+      const topScore = scored.length ? scored[0].finalScore : 0;
+      const isRefusal = topScore < appState.threshold;
+      const selectedChunks = isRefusal ? [] : scored.slice(0, appState.topK);
+
+      const coords = preset
+        ? preset.queryCoords
+        : (isRefusal ? { x: 185, y: 112 } : { x: scored[0].coords.x + 8, y: scored[0].coords.y + 6 });
+
+      const contextTokens = selectedChunks.reduce((acc, c) => acc + Math.round(c.text.length / 4), 0) + (isRefusal ? 0 : 68);
+      const embedMs = 14;
+      const searchMs = appState.archMode === "hybrid" ? 19 : 11;
+      const rerankMs = appState.archMode === "hybrid" ? 42 : 0;
+      const llmMs = isRefusal ? 0 : (240 + Math.round(contextTokens * 0.35));
+
+      return {
+        scored,
+        selectedChunks,
+        topScore,
+        isRefusal,
+        coords,
+        telemetry: {
+          embedMs,
+          searchMs,
+          rerankMs,
+          llmMs,
+          totalMs: embedMs + searchMs + rerankMs + llmMs,
+          contextTokens
+        }
+      };
+    }
+
+    function synthesizeCustomAnswer(queryText, selectedChunks) {
+      const qWords = queryText.toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter(w => w.length > 2);
+      let bestSentence = "";
+      let bestChunk = selectedChunks[0];
+      let bestOverlap = -1;
+
+      selectedChunks.forEach(chunk => {
+        const sentences = chunk.text.split(/(?<=[.!?])\s+/);
+        sentences.forEach(sent => {
+          const sLower = sent.toLowerCase();
+          let overlap = 0;
+          qWords.forEach(w => { if (sLower.includes(w)) overlap++; });
+          if (overlap > bestOverlap) {
+            bestOverlap = overlap;
+            bestSentence = sent;
+            bestChunk = chunk;
+          }
+        });
+      });
+
+      const badge = `<button onmouseenter="highlightXRayChunk(${bestChunk.num})" onmouseleave="clearXRayHighlight()" class="inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[11px] font-bold bg-sky-500/20 text-sky-400 border border-sky-500/40 hover:bg-sky-500 hover:text-slate-950 transition cursor-pointer">[${escapeHtml(bestChunk.id)}]</button>`;
+      return `${escapeHtml(bestSentence || bestChunk.text)} ${badge}`;
+    }
+
+    // =========================================================================
+    // 7. SIMULATOR PIPELINE & STAGE INSPECTOR RENDERING
+    // =========================================================================
+    function updateSimulatorUI() {
+      const stage = appState.currentStage;
+      const { scored, selectedChunks, topScore, isRefusal, coords, telemetry } = computeRetrieval(appState.currentQuery);
+
+      // Update 4 Pipeline Stage Nodes
+      for (let i = 1; i <= 4; i++) {
+        const node = document.getElementById(`pnode-${i}`);
+        if (!node) continue;
+        const badge = node.querySelector("span:first-child");
+        const dot = document.getElementById(`pdot-${i}`);
+
+        node.className = "text-left theme-elevated border rounded-xl p-3.5 transition cursor-pointer";
+        if (i === stage) {
+          const isTrapStage = isRefusal && i >= 2;
+          node.className += isTrapStage ? " border-rose-500 node-trap" : " border-sky-500 node-active";
+          if (badge) {
+            badge.className = isTrapStage
+              ? "text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-400"
+              : "text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-400";
+          }
+          if (dot) {
+            dot.className = isTrapStage ? "w-2 h-2 rounded-full bg-rose-500 animate-ping" : "w-2 h-2 rounded-full bg-sky-400 animate-ping";
+          }
+        } else if (i < stage) {
+          node.className += " border-emerald-500/50 node-complete";
+          if (badge) badge.className = "text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400";
+          if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        } else {
+          node.className += " opacity-65 hover:opacity-100";
+          if (badge) badge.className = "text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-500/15 theme-text-muted";
+          if (dot) dot.className = "w-2 h-2 rounded-full bg-slate-500";
+        }
+      }
+
+      // Update SVG Connectors
+      const conns = [
+        { line: "conn-1-2", arr: "arr-1-2", next: 2 },
+        { line: "conn-2-3", arr: "arr-2-3", next: 3 },
+        { line: "conn-3-4", arr: "arr-3-4", next: 4 }
+      ];
+      conns.forEach(c => {
+        const l = document.getElementById(c.line);
+        const a = document.getElementById(c.arr);
+        if (!l || !a) return;
+        if (stage === c.next) {
+          const trap = isRefusal && c.next >= 2;
+          l.setAttribute("class", trap ? "pipe-trap" : "pipe-active");
+          a.setAttribute("fill", trap ? "#ef4444" : "#38bdf8");
+        } else if (stage > c.next) {
+          l.setAttribute("class", "pipe-complete");
+          a.setAttribute("fill", "#22c55e");
+        } else {
+          l.setAttribute("class", "pipe-bg");
+          a.setAttribute("fill", "#475569");
+        }
+      });
+
+      // Update 2D Vector Embedding Scatter Plot
+      const crosshair = document.getElementById("svg-query-crosshair");
+      const radiusCircle = document.getElementById("svg-search-radius");
+      const nearestLine = document.getElementById("svg-nearest-line");
+      const nearestLabel = document.getElementById("vector-nearest-label");
+
+      const visualRadius = Math.max(24, Math.round(92 - appState.threshold * 80));
+      if (crosshair) crosshair.setAttribute("transform", `translate(${coords.x}, ${coords.y})`);
+      if (radiusCircle) {
+        radiusCircle.setAttribute("cx", coords.x);
+        radiusCircle.setAttribute("cy", coords.y);
+        radiusCircle.setAttribute("r", visualRadius);
+      }
+
+      if (isRefusal) {
+        if (radiusCircle) {
+          radiusCircle.setAttribute("fill", "rgba(244, 63, 94, 0.14)");
+          radiusCircle.setAttribute("stroke", "#f43f5e");
+        }
+        if (nearestLine) {
+          nearestLine.setAttribute("x1", coords.x);
+          nearestLine.setAttribute("y1", coords.y);
+          nearestLine.setAttribute("x2", coords.x);
+          nearestLine.setAttribute("y2", coords.y);
+        }
+        if (nearestLabel) {
+          nearestLabel.className = "text-[11px] font-mono text-rose-400";
+          nearestLabel.textContent = `Blocked (${topScore.toFixed(3)} < ${appState.threshold.toFixed(2)})`;
+        }
+      } else {
+        const topChunk = scored[0];
+        if (radiusCircle) {
+          radiusCircle.setAttribute("fill", "rgba(56, 189, 248, 0.12)");
+          radiusCircle.setAttribute("stroke", "#38bdf8");
+        }
+        if (nearestLine && topChunk) {
+          nearestLine.setAttribute("x1", coords.x);
+          nearestLine.setAttribute("y1", coords.y);
+          nearestLine.setAttribute("x2", topChunk.coords.x);
+          nearestLine.setAttribute("y2", topChunk.coords.y);
+        }
+        if (nearestLabel && topChunk) {
+          nearestLabel.className = "text-[11px] font-mono text-emerald-400";
+          nearestLabel.textContent = `Nearest: ${topChunk.id} (${topScore.toFixed(3)})`;
+        }
+      }
+
+      // Update Agent Thought Trace & JSON Payload Drawer
+      const gatePill = document.getElementById("confidence-gate-pill");
+      const jsonDrawer = document.getElementById("agent-json-drawer");
+      if (gatePill) {
+        if (isRefusal) {
+          gatePill.className = "text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-rose-500/15 text-rose-400";
+          gatePill.textContent = `GATE: BLOCKED (${topScore.toFixed(3)} < ${appState.threshold.toFixed(2)})`;
+        } else {
+          gatePill.className = "text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400";
+          gatePill.textContent = `GATE: PASS (${topScore.toFixed(3)} ≥ ${appState.threshold.toFixed(2)})`;
+        }
+      }
+
+      const payloadObj = {
+        stage: `Stage ${stage} of 4`,
+        architecture: appState.archMode.toUpperCase(),
+        hyperparams: { top_k: appState.topK, min_similarity: appState.threshold },
+        intent_classification: isRefusal ? "OUT_OF_SCOPE_REFUSAL" : "POLICY_LOOKUP",
+        confidence_gate: {
+          top_similarity: topScore,
+          threshold: appState.threshold,
+          action: isRefusal ? "TRIGGER_SAFE_REFUSAL" : `INJECT_TOP_${appState.topK}_CHUNKS`
+        },
+        retrieved_ids: selectedChunks.map(c => `${c.id} (${c.finalScore})`),
+        telemetry: {
+          total_ms: telemetry.totalMs,
+          context_tokens: telemetry.contextTokens
+        }
+      };
+      if (jsonDrawer) jsonDrawer.textContent = JSON.stringify(payloadObj, null, 2);
+
+      // Render Active Stage Panel Content
+      renderStagePanel(stage, scored, selectedChunks, topScore, isRefusal, telemetry);
+    }
+
+    function renderStagePanel(stage, scored, selectedChunks, topScore, isRefusal, telemetry) {
+      if (appState.typeTimer) {
+        clearInterval(appState.typeTimer);
+        appState.typeTimer = null;
+      }
+
+      const titleEl = document.getElementById("stage-panel-title");
+      const badgeEl = document.getElementById("stage-panel-badge");
+      const bodyEl = document.getElementById("stage-panel-body");
+      if (!titleEl || !badgeEl || !bodyEl) return;
+      badgeEl.textContent = `Stage ${stage} / 4`;
+
+      const preset = appState.activePresetIdx !== null ? PRESET_QUERIES[appState.activePresetIdx] : null;
+
+      if (stage === 1) {
+        titleEl.textContent = "Stage 1: Query Tokenization & Dual Encoding";
+        const tokens = appState.currentQuery.toLowerCase().replace(/[^a-z0-9-]+/g, " ").trim().split(/\s+/);
+        bodyEl.innerHTML = `
+          <div class="space-y-3 text-xs">
+            <p class="theme-text-secondary">
+              The user query is tokenized for lexical BM25 keyword matching and encoded into a <strong>384-dimensional vector</strong> via <code class="font-mono text-sky-400">all-MiniLM-L6-v2</code>.
+            </p>
+            <div class="p-3 rounded-xl border theme-card space-y-2">
+              <div class="font-mono text-[11px] theme-text-muted">LEXICAL TOKENS (${tokens.length}):</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${tokens.map(t => `<span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-400 font-mono text-[11px] border border-sky-500/30">${escapeHtml(t)}</span>`).join("")}
+              </div>
+            </div>
+            <div class="p-3 rounded-xl border theme-card font-mono text-[11px] text-emerald-400">
+              Dense Embedding Vector: [ 0.0418, -0.1924, 0.8831, 0.1104, ... 380 more floats ] (${telemetry.embedMs}ms)
+            </div>
+          </div>
+        `;
+      } else if (stage === 2) {
+        titleEl.textContent = "Stage 2: Hybrid Scoring, Reranking & Confidence Gate";
+        bodyEl.innerHTML = `
+          <div class="space-y-2.5 text-xs">
+            <div class="flex items-center justify-between text-[11px] font-mono theme-text-muted">
+              <span>Candidate Ranking (${appState.archMode.toUpperCase()})</span>
+              <span>Gate Threshold: ${appState.threshold.toFixed(2)}</span>
+            </div>
+            ${scored.map((c, idx) => {
+              const selected = !isRefusal && idx < appState.topK;
+              const pct = Math.min(100, Math.round(c.finalScore * 100));
+              return `
+                <div class="p-2.5 rounded-xl border ${selected ? "border-emerald-500/40 bg-emerald-500/5" : "theme-card opacity-75"} space-y-1.5">
+                  <div class="flex items-center justify-between font-mono text-[11px]">
+                    <span class="font-bold ${selected ? "text-emerald-400" : "theme-text-secondary"}">
+                      #${idx + 1} ${escapeHtml(c.id)} · ${escapeHtml(c.shortName)} ${selected ? "(SELECTED)" : ""}
+                    </span>
+                    <span class="font-bold ${c.finalScore >= appState.threshold ? "text-sky-400" : "text-rose-400"}">
+                      ${c.finalScore.toFixed(3)}
+                    </span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-700/40 overflow-hidden">
+                    <div class="h-full rounded-full ${c.finalScore >= appState.threshold ? "bg-sky-400" : "bg-rose-500"}" style="width:${pct}%"></div>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else if (stage === 3) {
+        titleEl.textContent = "Stage 3: Grounded Prompt Construction";
+        if (isRefusal) {
+          bodyEl.innerHTML = `
+            <div class="p-3.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-xs space-y-1.5">
+              <div class="font-mono font-bold text-rose-400">⚡ SHORT-CIRCUIT: LLM CALL SKIPPED</div>
+              <p class="theme-text-secondary">
+                Top similarity score (<strong>${topScore.toFixed(3)}</strong>) fell below the Confidence Gate (<strong>${appState.threshold.toFixed(2)}</strong>). The agent blocked prompt construction, saving <strong>~310 tokens</strong> and preventing hallucinations.
+              </p>
+            </div>
+          `;
+        } else {
+          const contextPreview = selectedChunks.map(c => `[${c.id}] ${c.text}`).join("\n\n---\n\n");
+          bodyEl.innerHTML = `
+            <div class="space-y-2 text-xs">
+              <div class="flex items-center justify-between font-mono text-[11px] theme-text-muted">
+                <span>Injected Context (${selectedChunks.length} chunk${selectedChunks.length > 1 ? "s" : ""})</span>
+                <span class="text-sky-400">~${telemetry.contextTokens} prompt tokens · temp=0.0</span>
+              </div>
+              <pre class="p-3 rounded-xl text-[11px] font-mono text-slate-200 overflow-x-auto max-h-44 leading-relaxed" style="background-color: var(--bg-code);">SYSTEM: Answer ONLY using provided MAAA context. Cite [Chunk #N].\n\nCONTEXT:\n${escapeHtml(contextPreview)}</pre>
+            </div>
+          `;
+        }
+      } else {
+        titleEl.textContent = "Stage 4: Grounded Output & Telemetry";
+        const answerHtml = isRefusal
+          ? `I don't have information about that in the provided MAAA policy documents. <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30">[Gate Blocked: ${topScore.toFixed(3)} &lt; ${appState.threshold.toFixed(2)}]</span>`
+          : (preset ? preset[appState.archMode].answerHtml : synthesizeCustomAnswer(appState.currentQuery, selectedChunks));
+
+        bodyEl.innerHTML = `
+          <div class="space-y-3 text-xs">
+            <div class="p-3.5 rounded-xl border ${isRefusal ? "border-rose-500/40 bg-rose-500/5" : "border-emerald-500/40 bg-emerald-500/5"}">
+              <div class="text-[10px] font-mono font-bold uppercase tracking-wider mb-1 ${isRefusal ? "text-rose-400" : "text-emerald-400"}">
+                ${isRefusal ? "🛡️ Safe Refusal Triggered" : "✅ Grounded Agent Response (Hover citation to inspect source)"}
+              </div>
+              <div id="answer-type-box" class="text-sm theme-text-primary leading-relaxed">${answerHtml}</div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border theme-card font-mono text-[11px] theme-text-muted">
+              <span>⚡ Latency: <strong class="theme-text-primary">${telemetry.totalMs}ms</strong> (Embed ${telemetry.embedMs}ms · Search ${telemetry.searchMs}ms · Rerank ${telemetry.rerankMs}ms · LLM ${telemetry.llmMs}ms)</span>
+              <span>🪙 Context: <strong class="text-sky-400">${telemetry.contextTokens} tokens</strong></span>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 8. AUTOMATED 5-TEST BENCHMARK SCORECARD
+    // =========================================================================
+    function renderBenchmarkTable() {
+      const tbody = document.getElementById("benchmark-tbody");
+      const scoreBadge = document.getElementById("bench-score-badge");
+      if (!tbody) return;
+      let passCount = 0;
+
+      tbody.innerHTML = PRESET_QUERIES.map((test, idx) => {
+        const res = test[appState.archMode];
+        const isOutOfScope = test.targetChunkNum === null;
+        const blockedByThreshold = res.score < appState.threshold;
+
+        let effectivePass = res.passed;
+        let effectiveAnswer = res.answerHtml;
+        let effectiveDiagnosis = res.diagnosis;
+
+        if (!isOutOfScope && blockedByThreshold) {
+          effectivePass = false;
+          effectiveAnswer = `I don't have information about that in the provided MAAA policy documents. <span class="font-mono text-[10px] text-amber-400">[False Refusal: ${res.score.toFixed(3)} &lt; ${appState.threshold.toFixed(2)}]</span>`;
+          effectiveDiagnosis = `False Refusal triggered because Confidence Gate (${appState.threshold.toFixed(2)}) exceeds similarity (${res.score.toFixed(3)}).`;
+        } else if (isOutOfScope && !blockedByThreshold) {
+          effectivePass = false;
+          effectiveAnswer = `<span class="text-rose-400">[Hallucination Risk: threshold ${appState.threshold.toFixed(2)} allowed low-similarity ${res.score.toFixed(3)} through]</span>`;
+          effectiveDiagnosis = `Confidence Gate (${appState.threshold.toFixed(2)}) was set too permissive, allowing an out-of-scope query to reach the LLM.`;
+        }
+
+        if (effectivePass) passCount++;
+        const simLatency = appState.archMode === "hybrid" ? `${132 + idx * 4} ms` : `${105 + idx * 3} ms`;
+
+        return `
+          <tr onclick="selectPresetQuery(${idx})" class="hover:bg-sky-500/5 transition cursor-pointer">
+            <td class="py-3.5 px-3.5 align-top max-w-[240px]">
+              <div class="font-mono font-bold text-sky-400 text-[11px]">${test.id} · ${test.category}</div>
+              <div class="font-medium theme-text-primary mt-0.5 leading-snug">${escapeHtml(test.query)}</div>
+            </td>
+            <td class="py-3.5 px-3.5 align-top font-mono text-[11px] theme-text-secondary whitespace-nowrap">
+              ${escapeHtml(test.expectedSignal)}
+            </td>
+            <td class="py-3.5 px-3.5 align-top max-w-[320px] theme-text-secondary leading-relaxed">
+              ${effectiveAnswer}
+            </td>
+            <td class="py-3.5 px-3.5 align-top font-mono text-[11px] whitespace-nowrap">
+              <div class="font-bold ${effectivePass ? "text-emerald-400" : "text-rose-400"}">Conf: ${res.score.toFixed(3)}</div>
+              <div class="theme-text-muted">${simLatency}</div>
+            </td>
+            <td class="py-3.5 px-3.5 align-top max-w-[260px]">
+              <span class="inline-block px-2 py-0.5 rounded-full font-mono text-[10px] font-bold mb-1 ${
+                effectivePass
+                  ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                  : "bg-rose-500/15 text-rose-400 border border-rose-500/30"
+              }">
+                ${effectivePass ? "✅ PASS" : "❌ FAIL"}
+              </span>
+              <p class="text-[11px] leading-snug ${effectivePass ? "theme-text-muted" : "text-rose-400 font-medium"}">
+                ${!effectivePass ? "<strong>Why Did This Fail?</strong> " : ""}${effectiveDiagnosis}
+              </p>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      if (scoreBadge) {
+        const pct = Math.round((passCount / PRESET_QUERIES.length) * 100);
+        if (passCount === 5) {
+          scoreBadge.className = "px-4 py-2 rounded-xl font-mono text-xs font-extrabold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+          scoreBadge.textContent = `Score: ${passCount} / 5 Passed (${pct}%)`;
+        } else if (passCount >= 4) {
+          scoreBadge.className = "px-4 py-2 rounded-xl font-mono text-xs font-extrabold bg-amber-500/15 text-amber-400 border border-amber-500/30";
+          scoreBadge.textContent = `Score: ${passCount} / 5 Passed (${pct}%)`;
+        } else {
+          scoreBadge.className = "px-4 py-2 rounded-xl font-mono text-xs font-extrabold bg-rose-500/15 text-rose-400 border border-rose-500/30";
+          scoreBadge.textContent = `Score: ${passCount} / 5 Passed (${pct}%)`;
+        }
+      }
+    }
+
+    // Initialize everything on DOM load & auto-run first query immediately
+    window.addEventListener("DOMContentLoaded", () => {
+      initEmbedMode();
+      initScrollSpy();
+      selectCodeTab(0);
+      renderXRayView();
+      renderBenchmarkTable();
+      appState.currentStage = 4;
+      updateSimulatorUI();
+    });
+  </script>
+</body>
+</html>
